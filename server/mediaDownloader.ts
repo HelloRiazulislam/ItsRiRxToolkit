@@ -309,22 +309,36 @@ function buildCuratedFormatsFromYtDlp(
   // General high-res video extraction (works for YouTube, Instagram, TikTok, and multi-res FB)
   const videoCandidates = rawFormats.filter(
     (f) =>
-      (f.height && f.height > 0 && f.vcodec && f.vcodec !== 'none') ||
-      (platform === 'tiktok' && f.vcodec && f.vcodec !== 'none' && !f.format_note?.toLowerCase().includes('watermark'))
+      ((f.height && f.height > 0) || (f.width && f.width > 0)) &&
+      f.vcodec &&
+      f.vcodec !== 'none' &&
+      !(platform === 'tiktok' && f.format_note?.toLowerCase().includes('watermark'))
   );
 
-  // Deduplicate by target height bucket, preferring mp4/h264 or highest bitrate
+  // Deduplicate by normalized resolution tier (short side for 9:16 vertical videos like Reels/TikTok/Shorts)
   const heightMap = new Map<number, YtDlpRawFormat>();
   for (const f of videoCandidates) {
-    const h = f.height || 720;
-    const existing = heightMap.get(h);
+    const rawW = f.width || 0;
+    const rawH = f.height || 720;
+    const normRes = rawW > 0 && rawH > rawW ? rawW : rawH;
+    const existing = heightMap.get(normRes);
     if (!existing) {
-      heightMap.set(h, f);
+      heightMap.set(normRes, f);
     } else {
-      const fScore = (f.ext === 'mp4' ? 200 : 0) + (f.acodec && f.acodec !== 'none' ? 100 : 0) + (f.tbr || 0) / 1000;
-      const eScore = (existing.ext === 'mp4' ? 200 : 0) + (existing.acodec && existing.acodec !== 'none' ? 100 : 0) + (existing.tbr || 0) / 1000;
+      const fIsH264 = Boolean(f.vcodec && /^(avc|h264)/i.test(f.vcodec));
+      const eIsH264 = Boolean(existing.vcodec && /^(avc|h264)/i.test(existing.vcodec));
+      const fScore =
+        (f.ext === 'mp4' ? 200 : 0) +
+        (fIsH264 ? 150 : 0) +
+        (f.acodec && f.acodec !== 'none' ? 120 : 0) +
+        (f.tbr || 0) / 1000;
+      const eScore =
+        (existing.ext === 'mp4' ? 200 : 0) +
+        (eIsH264 ? 150 : 0) +
+        (existing.acodec && existing.acodec !== 'none' ? 120 : 0) +
+        (existing.tbr || 0) / 1000;
       if (fScore > eScore) {
-        heightMap.set(h, f);
+        heightMap.set(normRes, f);
       }
     }
   }
@@ -337,9 +351,14 @@ function buildCuratedFormatsFromYtDlp(
   for (const h of sortedHeights) {
     if (results.some((r) => r.height === h)) continue;
     const f = heightMap.get(h)!;
+    const actualHeight = f.height || h;
     const hasAudio = Boolean(f.acodec && f.acodec !== 'none');
-    const approxVideoBytes = f.filesize || f.filesize_approx || (f.tbr && durationSeconds ? Math.round((f.tbr * 1000 * durationSeconds) / 8) : null);
-    const approxAudioBytes = !hasAudio && bestAudio ? (bestAudio.filesize || bestAudio.filesize_approx || 0) : 0;
+    const approxVideoBytes =
+      f.filesize ||
+      f.filesize_approx ||
+      (f.tbr && durationSeconds ? Math.round((f.tbr * 1000 * durationSeconds) / 8) : null);
+    const approxAudioBytes =
+      !hasAudio && bestAudio ? bestAudio.filesize || bestAudio.filesize_approx || 0 : 0;
     const totalBytes = approxVideoBytes ? approxVideoBytes + approxAudioBytes : null;
 
     let label = `Video (${h}p)`;
@@ -351,10 +370,10 @@ function buildCuratedFormatsFromYtDlp(
       label = `2K Quad HD (${h}p)`;
       badge = '2K QHD';
     } else if (h >= 1080) {
-      label = `Full HD (${h}p)`;
+      label = platform === 'tiktok' ? `Full HD (${h}p) · No Watermark` : `Full HD (${h}p)`;
       badge = results.length === 0 ? 'Best HD' : 'Full HD';
     } else if (h >= 720) {
-      label = `HD Ready (${h}p)`;
+      label = platform === 'tiktok' ? `HD Ready (${h}p) · No Watermark` : `HD Ready (${h}p)`;
       badge = results.length === 0 ? 'HD' : null;
     } else if (h >= 480) {
       label = `Standard (${h}p)`;
@@ -365,8 +384,12 @@ function buildCuratedFormatsFromYtDlp(
 
     const cleanCodec = (f.vcodec || 'H.264').split('.')[0].toUpperCase();
     const spec = hasAudio
-      ? f.format_id || `best[height<=${h}]`
-      : `${f.format_id}+bestaudio[ext=m4a]/bestvideo[height<=${h}]+bestaudio/best[height<=${h}]`;
+      ? f.format_id || `best[height<=${actualHeight}]`
+      : `${f.format_id}+bestaudio[ext=m4a]/${f.format_id}+bestaudio/bestvideo[height<=${actualHeight}]+bestaudio/best[height<=${actualHeight}]/best`;
+
+    // Only expose directUrl for non-TikTok progressive MP4 streams (TikTok CDN requires yt-dlp signed session cookies)
+    const canUseDirectUrl =
+      platform !== 'tiktok' && hasAudio && Boolean(f.url) && f.ext === 'mp4';
 
     results.push({
       id: `vid-${h}-${f.format_id || 'auto'}`,
@@ -380,7 +403,7 @@ function buildCuratedFormatsFromYtDlp(
       sizeBytes: totalBytes,
       sizeLabel: formatBytes(totalBytes),
       badge,
-      directUrl: hasAudio && f.url && f.ext === 'mp4' ? f.url : undefined,
+      directUrl: canUseDirectUrl ? f.url : undefined,
       ytdlpFormatSpec: spec,
       needsMerge: !hasAudio,
     });
@@ -406,7 +429,10 @@ function buildCuratedFormatsFromYtDlp(
   }
 
   // Always offer High Quality MP3 Audio extraction
-  const audioSize = bestAudio?.filesize || bestAudio?.filesize_approx || (durationSeconds ? Math.round((320 * 1000 * durationSeconds) / 8) : null);
+  const audioSize =
+    bestAudio?.filesize ||
+    bestAudio?.filesize_approx ||
+    (durationSeconds ? Math.round((192 * 1000 * durationSeconds) / 8) : null);
   results.push({
     id: 'audio-mp3',
     label: 'MP3 Audio (320 kbps)',
@@ -428,12 +454,15 @@ function buildCuratedFormatsFromYtDlp(
 
 async function tryTikWmInspect(url: string): Promise<MediaInspectResult | null> {
   try {
-    const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`;
-    const resp = await safeFetch(apiUrl, {
+    const body = new URLSearchParams({ url, hd: '1' }).toString();
+    const resp = await safeFetch('https://www.tikwm.com/api/', {
+      method: 'POST',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         Accept: 'application/json',
       },
+      body,
       signal: AbortSignal.timeout(12000),
     });
     if (!resp.ok) return null;
@@ -706,12 +735,6 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
   const url = parsed.toString();
   const platform = detectPlatform(url);
 
-  // TikTok fast lane via TikWM (reliably returns No-Watermark HD MP4 & MP3)
-  if (platform === 'tiktok') {
-    const tt = await tryTikWmInspect(url);
-    if (tt) return tt;
-  }
-
   const ytdlp = await ensureYtDlp();
   let lastErrorMsg = '';
 
@@ -731,13 +754,23 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
       const durationSeconds = Math.round(data.duration || 0);
       const formats = buildCuratedFormatsFromYtDlp(data.formats || [], platform, durationSeconds);
 
+      let thumbUrl = data.thumbnail || '';
+      if (!thumbUrl) {
+        const firstVideoWithUrl = (data.formats || []).find((f) => f.url && f.vcodec !== 'none');
+        if (firstVideoWithUrl?.url) {
+          thumbUrl = `/api/media/thumb?videoUrl=${encodeURIComponent(firstVideoWithUrl.url)}`;
+        }
+      } else {
+        thumbUrl = makeThumbProxyUrl(thumbUrl);
+      }
+
       return {
         platform,
         title: data.fulltitle || data.title || 'Social Media Video',
         author: data.uploader || data.channel || data.creator || platform.toUpperCase(),
         durationSeconds,
         durationLabel: formatDuration(durationSeconds),
-        thumbnail: makeThumbProxyUrl(data.thumbnail),
+        thumbnail: thumbUrl,
         sourceUrl: data.webpage_url || url,
         extractor: 'yt-dlp',
         formats,
@@ -762,6 +795,11 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
   }
 
   // Platform-specific fallbacks
+  if (platform === 'tiktok') {
+    const tt = await tryTikWmInspect(url);
+    if (tt) return tt;
+  }
+
   if (platform === 'facebook') {
     const fb = await tryFacebookHtmlInspect(url);
     if (fb) return fb;
@@ -770,7 +808,7 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
   if (platform === 'youtube' && /Sign in to confirm you.?re not a bot|bot/i.test(lastErrorMsg)) {
     const ytFallback = await tryYouTubeOembedFallback(
       url,
-      'YouTube temporarily flagged cloud server IP verification. Use the 1-Click Local PC Engine (.bat) or Terminal command below to save 4K / 1080p MP4 directly at full speed.'
+      'YouTube temporarily flagged cloud server IP verification. Clicking any format below will download a 1-Click Local PC Downloader (.bat) that saves the full 4K / 1080p MP4 or 320kbps MP3 directly to your Windows Downloads folder.'
     );
     if (ytFallback) return ytFallback;
   }
@@ -796,6 +834,34 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
 
 export async function proxyThumbnail(req: Request, res: Response): Promise<void> {
   const raw = String(req.query.url || '');
+  const videoUrl = String(req.query.videoUrl || '');
+
+  if (videoUrl) {
+    try {
+      const parsedVideo = validatePublicMediaUrl(videoUrl);
+      const tmpThumb = path.join(
+        os.tmpdir(),
+        `rirx-thumb-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`
+      );
+      await execFileAsync(
+        'ffmpeg',
+        ['-y', '-ss', '00:00:01', '-i', parsedVideo.toString(), '-frames:v', '1', '-q:v', '4', tmpThumb],
+        { timeout: 10000 }
+      );
+      if (fs.existsSync(tmpThumb)) {
+        const buf = fs.readFileSync(tmpThumb);
+        fs.rmSync(tmpThumb, { force: true });
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.status(200).send(buf);
+        return;
+      }
+    } catch {
+      res.status(404).end();
+      return;
+    }
+  }
+
   if (!raw) {
     res.status(400).send('Missing thumbnail URL');
     return;

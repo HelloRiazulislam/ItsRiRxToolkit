@@ -184,6 +184,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
   const [result, setResult] = useState<MediaInspectResult | null>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadProgressText, setDownloadProgressText] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [history, setHistory] = useState<MediaHistoryItem[]>(() => {
     try {
@@ -298,7 +299,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     setThumbFailed(false);
   };
 
-  const handleDownloadFormat = (fmt: MediaFormatOption) => {
+  const handleDownloadFormat = async (fmt: MediaFormatOption) => {
     if (!result) return;
 
     if (result.extractor === 'oembed-local-fallback') {
@@ -307,6 +308,9 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     }
 
     setDownloadingId(fmt.id);
+    setDownloadProgressText('Preparing...');
+    setErrorMsg(null);
+
     const params = new URLSearchParams({
       url: result.sourceUrl,
       title: result.title,
@@ -320,17 +324,79 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     }
 
     const downloadHref = `/api/media/download?${params.toString()}`;
-    const anchor = document.createElement('a');
-    anchor.href = downloadHref;
-    anchor.download = `${result.title}.${fmt.ext}`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
+    const safeTitle = (result.title || 'ItsRiRx-Media')
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 90) || 'ItsRiRx-Media';
+    const fileName = `${safeTitle} [${fmt.quality}].${fmt.ext}`;
 
-    onNotify(`Starting ${fmt.quality} ${fmt.ext.toUpperCase()} download...`);
-    setTimeout(() => {
-      setDownloadingId((current) => (current === fmt.id ? null : current));
-    }, 2200);
+    try {
+      const resp = await fetch(downloadHref);
+      if (!resp.ok) {
+        let serverErr = `Download failed (HTTP ${resp.status})`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.error) serverErr = errJson.error;
+        } catch {
+          // ignore non-json error body
+        }
+        throw new Error(serverErr);
+      }
+
+      const totalBytes = Number(resp.headers.get('content-length') || 0);
+      const contentType =
+        resp.headers.get('content-type') ||
+        (fmt.ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
+
+      let blob: Blob;
+      if (resp.body) {
+        const reader = resp.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let receivedBytes = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            receivedBytes += value.byteLength;
+            if (totalBytes > 0) {
+              const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
+              setDownloadProgressText(`${pct}%`);
+            } else {
+              const mb = (receivedBytes / (1024 * 1024)).toFixed(1);
+              setDownloadProgressText(`${mb} MB`);
+            }
+          }
+        }
+        blob = new Blob(chunks as BlobPart[], { type: contentType });
+      } else {
+        blob = await resp.blob();
+      }
+
+      if (blob.size === 0) {
+        throw new Error('Received empty media stream from server.');
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+
+      onNotify(`Saved ${fileName}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to download this format right now.';
+      setErrorMsg(msg);
+      onNotify('Direct stream interrupted — try another format or Local PC Engine (.bat)');
+    } finally {
+      setDownloadingId(null);
+      setDownloadProgressText('');
+    }
   };
 
   const handleDownloadLocalBat = (height = 2160, mode: 'video' | 'audio' = 'video') => {
@@ -880,8 +946,9 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
 
                         <button
                           type="button"
-                          onClick={() => handleDownloadFormat(fmt)}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
+                          disabled={Boolean(downloadingId)}
+                          onClick={() => void handleDownloadFormat(fmt)}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 ${
                             fmt.type === 'audio'
                               ? 'bg-emerald-600 hover:bg-emerald-500'
                               : isTopHd
@@ -894,14 +961,14 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                           {isDownloading ? (
                             <>
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Starting...</span>
+                              <span>{downloadProgressText || 'Saving...'}</span>
                             </>
                           ) : (
                             <>
                               <ArrowDownToLine className="w-3.5 h-3.5" />
                               <span>
                                 {result.extractor === 'oembed-local-fallback'
-                                  ? 'Get .bat'
+                                  ? 'Download via .bat'
                                   : `Download ${fmt.ext.toUpperCase()}`}
                               </span>
                             </>
