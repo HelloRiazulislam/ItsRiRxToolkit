@@ -8,7 +8,6 @@ function extractCleanMediaUrl(rawInput) {
   const firstHttpIdx = trimmed.search(/https?:\/\//i);
   if (firstHttpIdx === -1) return trimmed;
   let candidate = trimmed.slice(firstHttpIdx).split(/\s+/)[0];
-  // If user pasted a second URL directly onto an existing URL without space (e.g. https://...https://...)
   const secondHttpMatch = candidate.slice(8).match(/([^=&?])(https?:\/\/)/i);
   if (secondHttpMatch && secondHttpMatch.index !== undefined) {
     const cutIdx = 8 + secondHttpMatch.index + 1;
@@ -162,6 +161,67 @@ function decodeHtmlEntities(s) {
     .replace(/&gt;/g, '>');
 }
 
+function isEngagementSegment(seg) {
+  const s = String(seg || '').trim();
+  if (!s) return true;
+  // Matches segments like "19K reactions · 444 shares", "1.2M views", "500 likes", "12 comments"
+  return /^(\s*[\d.,]+[KMBkmb]?\s*(views?|reactions?|likes?|shares?|comments?|plays?|প্রতিক্রিয়া|শেয়ার|ভিউ)\s*[·•,\-|]?\s*)+$/i.test(
+    s
+  );
+}
+
+function cleanSocialTitle(rawTitle, author = '') {
+  let t = decodeHtmlEntities(String(rawTitle || '')).trim();
+  if (!t) return 'Video';
+
+  // Remove platform suffixes
+  t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
+
+  // Strip Instagram style prefix: "15K likes, 234 comments - user on Date: "Caption"" or "User on Instagram: "Caption""
+  t = t.replace(
+    /^[\d.,]+[KMBkmb]?\s+likes?(?:,\s*[\d.,]+[KMBkmb]?\s+comments?)?\s*-\s*[^:]{1,80}:\s*/i,
+    ''
+  );
+  t = t.replace(/^[^:]{1,60}\s+on\s+Instagram:\s*/i, '');
+
+  // Strip leading engagement prefixes before pipe or bullet: "19K reactions · 444 shares | " or "1.2M views · "
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]+\s*)+/i,
+    ''
+  );
+
+  // Split by pipe '|' and drop engagement-only segments and trailing author segment
+  if (t.includes('|')) {
+    const parts = t
+      .split('|')
+      .map((p) => p.trim())
+      .filter((p) => p && !isEngagementSegment(p));
+
+    if (
+      parts.length > 1 &&
+      author &&
+      parts[parts.length - 1].toLowerCase() === String(author).trim().toLowerCase()
+    ) {
+      parts.pop();
+    }
+
+    if (parts.length > 0) {
+      t = parts.join(' - ').trim();
+    }
+  }
+
+  // Strip any remaining leading engagement counters
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
+    ''
+  );
+
+  // Strip wrapping quotes
+  t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
+
+  return t || 'Video';
+}
+
 async function probeContentLength(directUrl) {
   try {
     const resp = await safeFetch(directUrl, {
@@ -192,7 +252,6 @@ async function resolveFacebookUrl(initialUrl) {
   const directId = extractIdFromUrl(currentUrl);
   if (directId) return { finalUrl: currentUrl, videoId: directId };
 
-  // Use FB_CRAWLER_UA / curl to avoid Chrome missing Sec-Ch-Ua HTTP 400 on /share/r/ links
   for (let i = 0; i < 6; i++) {
     const resp = await fetch(currentUrl, {
       redirect: 'manual',
@@ -382,13 +441,17 @@ async function inspectFacebook(url) {
   let author = ownerMatch ? decodeHtmlEntities(unescapeJsonHtmlString(ownerMatch[1])) : '';
   if (!author && rawTitle.includes(' | ')) {
     const parts = rawTitle.split(' | ');
-    author = parts[parts.length - 1].trim();
+    const lastPart = parts[parts.length - 1].trim();
+    if (!isEngagementSegment(lastPart)) {
+      author = lastPart;
+    }
   }
+  const cleanTitle = cleanSocialTitle(rawTitle, author);
   const rawThumb = thumbMatch ? decodeHtmlEntities(unescapeJsonHtmlString(thumbMatch[1])) : '';
 
   return {
     platform: 'facebook',
-    title: rawTitle,
+    title: cleanTitle,
     author: author || 'Facebook Creator',
     durationSeconds,
     durationLabel: formatDuration(durationSeconds),
@@ -468,10 +531,13 @@ async function inspectTikTok(url) {
 
   if (formats.length === 0) return null;
 
+  const author =
+    d.author?.nickname || (d.author?.unique_id ? `@${d.author.unique_id}` : 'TikTok Creator');
+
   return {
     platform: 'tiktok',
-    title: d.title || 'TikTok Video',
-    author: d.author?.nickname || (d.author?.unique_id ? `@${d.author.unique_id}` : 'TikTok Creator'),
+    title: cleanSocialTitle(d.title || 'TikTok Video', author),
+    author,
     durationSeconds: d.duration || 0,
     durationLabel: formatDuration(d.duration),
     thumbnail: makeThumbProxyUrl(d.origin_cover || d.cover),
@@ -524,13 +590,15 @@ async function inspectInstagram(url) {
         html.match(/\\\"username\\\":\\\"([^\\"]+)\\\"/);
 
       const sizeBytes = await probeContentLength(videoUrl);
+      const author = userMatch ? `@${userMatch[1]}` : 'Instagram Creator';
+      const rawTitle = titleMatch
+        ? decodeHtmlEntities(unescapeJsonHtmlString(titleMatch[1])).replace(/ \| Instagram$/i, '').trim()
+        : 'Instagram Reel';
 
       return {
         platform: 'instagram',
-        title: titleMatch
-          ? decodeHtmlEntities(unescapeJsonHtmlString(titleMatch[1])).replace(/ \| Instagram$/i, '').trim()
-          : 'Instagram Reel',
-        author: userMatch ? `@${userMatch[1]}` : 'Instagram Creator',
+        title: cleanSocialTitle(rawTitle, author),
+        author,
         durationSeconds: 0,
         durationLabel: 'HD',
         thumbnail: thumbMatch ? makeThumbProxyUrl(decodeHtmlEntities(unescapeJsonHtmlString(thumbMatch[1]))) : '',
@@ -560,63 +628,125 @@ async function inspectInstagram(url) {
   return null;
 }
 
-async function inspectYouTubeOembed(url) {
-  const resp = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, {
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!resp.ok) return null;
-  const d = await resp.json();
-  if (!d.title) return null;
+async function inspectYouTubeDirect(url) {
+  let title = '';
+  let author = 'YouTube Channel';
+  let durationSeconds = 0;
+  let thumbnail = '';
+  let size1080 = null;
+  let size720 = null;
+  let size360 = null;
+  let sizeAudio = null;
+
+  try {
+    const r = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      if (d?.success && d?.title) {
+        title = d.title;
+        author = d.author || author;
+        durationSeconds = Number(d.duration || 0);
+        thumbnail = d.thumbnail || '';
+        const medias = Array.isArray(d.medias) ? d.medias : [];
+        const audioItem = medias.find((m) => m.type === 'audio' && m.contentLength);
+        const audioLen = audioItem ? Number(audioItem.contentLength) : 0;
+        const m1080 = medias.find((m) => m.height === 1080 && m.extension === 'mp4' && m.contentLength);
+        const m720 = medias.find((m) => m.height === 720 && m.extension === 'mp4' && m.contentLength);
+        const m360 = medias.find((m) => m.height === 360 && m.extension === 'mp4' && m.contentLength);
+
+        if (m1080) size1080 = Number(m1080.contentLength) + audioLen;
+        if (m720) size720 = Number(m720.contentLength) + audioLen;
+        if (m360) size360 = Number(m360.contentLength);
+        if (audioLen > 0) sizeAudio = audioLen;
+      }
+    }
+  } catch {
+    // fallback to noembed below
+  }
+
+  if (!title) {
+    const resp = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, {
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!resp.ok) return null;
+    const d = await resp.json();
+    if (!d.title) return null;
+    title = d.title;
+    author = d.author_name || 'YouTube Channel';
+    thumbnail = d.thumbnail_url || '';
+  }
+
+  const cleanTitle = cleanSocialTitle(title, author);
+
   return {
     platform: 'youtube',
-    title: d.title,
-    author: d.author_name || 'YouTube Channel',
-    durationSeconds: 0,
-    durationLabel: 'HD / 4K',
-    thumbnail: makeThumbProxyUrl(d.thumbnail_url || ''),
+    title: cleanTitle,
+    author,
+    durationSeconds,
+    durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
+    thumbnail: makeThumbProxyUrl(thumbnail),
     sourceUrl: url,
-    extractor: 'oembed-local-fallback',
-    warningCode: 'YOUTUBE_BOT_CHECK',
-    warningMessage:
-      'YouTube requires local client verification for 4K / 1080p streams. Click any format below to download the 1-Click Local PC Downloader (.bat) that saves directly to your Windows Downloads folder.',
+    extractor: 'yt-direct',
     formats: [
       {
-        id: 'yt-local-2160',
-        label: '4K Ultra HD (2160p) · Local Engine',
-        quality: '2160p',
-        ext: 'mp4',
-        type: 'video',
-        height: 2160,
-        fps: 60,
-        codec: 'MP4 + FFmpeg',
-        sizeBytes: null,
-        sizeLabel: 'Local PC',
-        badge: '4K UHD',
-      },
-      {
-        id: 'yt-local-1080',
-        label: 'Full HD (1080p) · Local Engine',
+        id: 'yt-direct-1080',
+        label: 'Full HD Video (1080p)',
         quality: '1080p',
         ext: 'mp4',
         type: 'video',
         height: 1080,
         fps: 60,
         codec: 'H.264 + AAC',
-        sizeBytes: null,
-        sizeLabel: 'Local PC',
+        sizeBytes: size1080,
+        sizeLabel: formatBytes(size1080),
         badge: 'Best HD',
       },
       {
-        id: 'yt-local-mp3',
-        label: 'MP3 Audio (320 kbps) · Local Engine',
+        id: 'yt-direct-720',
+        label: 'HD Video (720p)',
+        quality: '720p',
+        ext: 'mp4',
+        type: 'video',
+        height: 720,
+        fps: 30,
+        codec: 'H.264 + AAC',
+        sizeBytes: size720,
+        sizeLabel: formatBytes(size720),
+        badge: 'Standard HD',
+      },
+      {
+        id: 'yt-direct-360',
+        label: 'Fast SD Video (360p)',
+        quality: '360p',
+        ext: 'mp4',
+        type: 'video',
+        height: 360,
+        fps: 30,
+        codec: 'H.264 + AAC',
+        sizeBytes: size360,
+        sizeLabel: formatBytes(size360),
+        badge: 'Fast SD',
+      },
+      {
+        id: 'yt-direct-mp3',
+        label: 'High-Quality Audio (320 kbps MP3)',
         quality: '320kbps',
         ext: 'mp3',
         type: 'audio',
         height: 0,
         fps: null,
         codec: 'MP3',
-        sizeBytes: null,
-        sizeLabel: 'Local PC',
+        sizeBytes: sizeAudio,
+        sizeLabel: formatBytes(sizeAudio),
         badge: 'Audio',
       },
     ],
@@ -675,7 +805,7 @@ export default async function handler(req, res) {
     }
 
     if (platform === 'youtube') {
-      const yt = await inspectYouTubeOembed(url);
+      const yt = await inspectYouTubeDirect(url);
       if (yt) return res.status(200).json(yt);
     }
 

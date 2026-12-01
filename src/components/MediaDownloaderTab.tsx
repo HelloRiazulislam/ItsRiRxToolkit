@@ -11,16 +11,11 @@ import {
   Copy,
   Check,
   ExternalLink,
-  Terminal,
   ShieldCheck,
   Clapperboard,
   MonitorPlay,
   ArrowDownToLine
 } from 'lucide-react';
-import {
-  generateMediaLocalDownloadScript,
-  triggerFileDownload
-} from '../utils/scriptGenerator';
 
 export type MediaPlatform = 'facebook' | 'instagram' | 'tiktok' | 'youtube' | 'other';
 
@@ -71,6 +66,67 @@ function normalizeMediaUrlInput(rawInput: string): string {
     candidate = candidate.slice(0, cutIdx);
   }
   return candidate;
+}
+
+function isEngagementSegment(seg: string): boolean {
+  const s = String(seg || '').trim();
+  if (!s) return true;
+  return /^(\s*[\d.,]+[KMBkmb]?\s*(views?|reactions?|likes?|shares?|comments?|plays?|প্রতিক্রিয়া|শেয়ার|ভিউ)\s*[·•,\-|]?\s*)+$/i.test(
+    s
+  );
+}
+
+function cleanSocialTitle(rawTitle: string, author = ''): string {
+  let t = String(rawTitle || '').trim();
+  if (!t) return 'Video';
+  t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
+  t = t.replace(
+    /^[\d.,]+[KMBkmb]?\s+likes?(?:,\s*[\d.,]+[KMBkmb]?\s+comments?)?\s*-\s*[^:]{1,80}:\s*/i,
+    ''
+  );
+  t = t.replace(/^[^:]{1,60}\s+on\s+Instagram:\s*/i, '');
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]+\s*)+/i,
+    ''
+  );
+  if (t.includes('|')) {
+    const parts = t
+      .split('|')
+      .map((p) => p.trim())
+      .filter((p) => p && !isEngagementSegment(p));
+    if (
+      parts.length > 1 &&
+      author &&
+      parts[parts.length - 1].toLowerCase() === String(author).trim().toLowerCase()
+    ) {
+      parts.pop();
+    }
+    if (parts.length > 0) {
+      t = parts.join(' - ').trim();
+    }
+  }
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
+    ''
+  );
+  t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
+  return t || 'Video';
+}
+
+function getAccessDomainName(): string {
+  if (typeof window === 'undefined') return 'itsrirxtoolkit.vercel.app';
+  const host = window.location.hostname.replace(/^www\./i, '').trim();
+  return host || 'itsrirxtoolkit.vercel.app';
+}
+
+function formatDomainPrefixedTitle(rawTitle: string, author = ''): string {
+  const domain = getAccessDomainName();
+  const cleaned = cleanSocialTitle(rawTitle, author);
+  const prefix = `${domain} - `;
+  if (cleaned.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return cleaned;
+  }
+  return `${prefix}${cleaned}`;
 }
 
 function detectClientPlatform(rawUrl: string): MediaPlatform {
@@ -230,8 +286,8 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
       } catch {
         throw new Error(
           resp.status === 404
-            ? 'Media extraction API endpoint was not found on the server. Please redeploy or use the Local PC Engine (.bat).'
-            : 'Server returned an unexpected non-JSON response. Please try again or use the Local PC Engine (.bat).'
+            ? 'Media extraction API endpoint was not found on the server.'
+            : 'Server returned an unexpected response. Please verify the link is public and try again.'
         );
       }
 
@@ -282,18 +338,17 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
   const handleDownloadFormat = async (fmt: MediaFormatOption) => {
     if (!result) return;
 
-    if (result.extractor === 'oembed-local-fallback') {
-      handleDownloadLocalBat(fmt.height || 1080, fmt.type);
-      return;
-    }
-
     setDownloadingId(fmt.id);
     setDownloadProgressText('Preparing...');
     setErrorMsg(null);
 
+    const accessDomain = getAccessDomainName();
+    const cleanedTitle = cleanSocialTitle(result.title, result.author);
+
     const params = new URLSearchParams({
       url: result.sourceUrl,
-      title: result.title,
+      title: cleanedTitle,
+      domain: accessDomain,
       quality: fmt.quality,
       ext: fmt.ext,
       mode: fmt.type,
@@ -304,12 +359,13 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     }
 
     const downloadHref = `/api/media/download?${params.toString()}`;
-    const safeTitle = (result.title || 'ItsRiRx-Media')
+    const safeTitle = cleanedTitle
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 90) || 'ItsRiRx-Media';
-    const fileName = `${safeTitle} [${fmt.quality}].${fmt.ext}`;
+      .slice(0, 100) || 'Video';
+    const safeDomain = accessDomain.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim();
+    const fileName = `${safeDomain} - ${safeTitle} [${fmt.quality}].${fmt.ext}`;
 
     try {
       const resp = await fetch(downloadHref);
@@ -372,20 +428,11 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to download this format right now.';
       setErrorMsg(msg);
-      onNotify('Direct stream interrupted — try another format or Local PC Engine (.bat)');
+      onNotify('Download interrupted — please try another format option');
     } finally {
       setDownloadingId(null);
       setDownloadProgressText('');
     }
-  };
-
-  const handleDownloadLocalBat = (height = 2160, mode: 'video' | 'audio' = 'video') => {
-    const target = result?.sourceUrl || urlInput.trim();
-    if (!target) return;
-    const script = generateMediaLocalDownloadScript(target, height, mode);
-    const label = mode === 'audio' ? 'MP3-320kbps' : `${height}p-MP4`;
-    triggerFileDownload(`ItsRiRx-Download-${label}.bat`, script);
-    onNotify(`Downloaded 1-Click Local PC Downloader (.bat) for ${label}`);
   };
 
   const handleCopyText = (text: string, id: string, label: string) => {
@@ -394,11 +441,6 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     onNotify(`Copied ${label} to clipboard`);
     setTimeout(() => setCopiedId(null), 2000);
   };
-
-  const localPowershellCommand = useMemo(() => {
-    const target = (result?.sourceUrl || urlInput.trim() || 'VIDEO_URL').replace(/'/g, "''");
-    return `yt-dlp -f "bestvideo+bestaudio/best" --merge-output-format mp4 -P "$env:USERPROFILE\\Downloads" "${target}"`;
-  }, [result, urlInput]);
 
   return (
     <div className="space-y-6">
@@ -592,36 +634,19 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
       {/* Error State */}
       {!isInspecting && errorMsg && (
         <section
-          className={`rounded-3xl p-5 sm:p-6 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          className={`rounded-3xl p-5 sm:p-6 border flex items-start gap-3 ${
             isDark
               ? 'bg-rose-950/25 border-rose-900/60 text-rose-200'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h2 className="text-sm font-bold">Could not extract video streams</h2>
-              <p className={`text-xs leading-relaxed ${isDark ? 'text-rose-200/80' : 'text-rose-700'}`}>
-                {errorMsg}
-              </p>
-            </div>
+          <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold">Could not extract video streams</h2>
+            <p className={`text-xs leading-relaxed ${isDark ? 'text-rose-200/80' : 'text-rose-700'}`}>
+              {errorMsg}
+            </p>
           </div>
-
-          {urlInput.trim() && (
-            <button
-              type="button"
-              onClick={() => handleDownloadLocalBat(2160, 'video')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                isDark
-                  ? 'bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700'
-                  : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 shadow-xs'
-              }`}
-            >
-              <Terminal className="w-3.5 h-3.5 text-cyan-500" />
-              <span>Try Local PC Engine (.bat)</span>
-            </button>
-          )}
         </section>
       )}
 
@@ -678,7 +703,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  {result.title}
+                  {formatDomainPrefixedTitle(result.title, result.author)}
                 </h2>
 
                 <div
@@ -704,77 +729,10 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                   </a>
                 </div>
               </div>
-
-              {/* Direct 1-Click Local Engine Option */}
-              <div
-                className={`pt-4 border-t flex flex-col gap-2.5 ${
-                  isDark ? 'border-zinc-800' : 'border-slate-200/80'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-semibold ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
-                    Need local PC 4K / batch speed?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadLocalBat(2160, 'video')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                      isDark
-                        ? 'bg-zinc-800 hover:bg-zinc-700 text-cyan-400 border border-zinc-700'
-                        : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200'
-                    }`}
-                  >
-                    <Terminal className="w-3.5 h-3.5" />
-                    <span>Local PC .bat</span>
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* Right Column: High-Resolution Format Download Rows */}
             <div className="lg:col-span-7 space-y-4">
-              {result.warningMessage && (
-                <div
-                  className={`p-4 rounded-2xl border space-y-3 ${
-                    isDark
-                      ? 'bg-amber-950/30 border-amber-800/60 text-amber-200'
-                      : 'bg-amber-50 border-amber-200 text-amber-900'
-                  }`}
-                >
-                  <div className="flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                    <p className="text-xs leading-relaxed">{result.warningMessage}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadLocalBat(2160, 'video')}
-                      className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download 1-Click Local Engine (.bat)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyText(localPowershellCommand, 'yt-ps-cmd', 'PowerShell download command')
-                      }
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer border whitespace-nowrap shrink-0 ${
-                        isDark
-                          ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border-zinc-700'
-                          : 'bg-white hover:bg-slate-50 text-slate-800 border-amber-300'
-                      }`}
-                    >
-                      {copiedId === 'yt-ps-cmd' ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                      <span>Copy PowerShell Command</span>
-                    </button>
-                  </div>
-                </div>
-              )}
 
               {/* Segmented Filter Tabs */}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -954,11 +912,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                           ) : (
                             <>
                               <ArrowDownToLine className="w-3.5 h-3.5" />
-                              <span>
-                                {result.extractor === 'oembed-local-fallback'
-                                  ? 'Download via .bat'
-                                  : `Download ${fmt.ext.toUpperCase()}`}
-                              </span>
+                              <span>Download {fmt.ext.toUpperCase()}</span>
                             </>
                           )}
                         </button>
@@ -1008,10 +962,10 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
               03. Save MP4 Video or MP3 Audio
             </div>
             <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Direct Server Stream + Local PC Engine
+              1-Click Direct Browser File Download
             </h3>
             <p className={`text-xs leading-relaxed ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
-              Download straight in your browser or grab the 1-click Local PC (.bat) launcher when saving 4K streams locally.
+              Download clean, domain-prefixed MP4 video or 320kbps MP3 audio files directly to your device in one click.
             </p>
           </div>
         </div>

@@ -236,12 +236,88 @@ function makeThumbProxyUrl(url?: string | null): string {
 
 function sanitizeFilename(name: string): string {
   return (
-    name
+    String(name || '')
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 90) || 'ItsRiRx-Media'
+      .slice(0, 110) || 'Video'
   );
+}
+
+function isEngagementSegment(seg: string): boolean {
+  const s = String(seg || '').trim();
+  if (!s) return true;
+  return /^(\s*[\d.,]+[KMBkmb]?\s*(views?|reactions?|likes?|shares?|comments?|plays?|প্রতিক্রিয়া|শেয়ার|ভিউ)\s*[·•,\-|]?\s*)+$/i.test(
+    s
+  );
+}
+
+export function cleanSocialTitle(rawTitle: string, author = ''): string {
+  let t = decodeHtmlEntities(String(rawTitle || '')).trim();
+  if (!t) return 'Video';
+
+  t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
+  t = t.replace(
+    /^[\d.,]+[KMBkmb]?\s+likes?(?:,\s*[\d.,]+[KMBkmb]?\s+comments?)?\s*-\s*[^:]{1,80}:\s*/i,
+    ''
+  );
+  t = t.replace(/^[^:]{1,60}\s+on\s+Instagram:\s*/i, '');
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]+\s*)+/i,
+    ''
+  );
+
+  if (t.includes('|')) {
+    const parts = t
+      .split('|')
+      .map((p) => p.trim())
+      .filter((p) => p && !isEngagementSegment(p));
+
+    if (
+      parts.length > 1 &&
+      author &&
+      parts[parts.length - 1].toLowerCase() === String(author).trim().toLowerCase()
+    ) {
+      parts.pop();
+    }
+
+    if (parts.length > 0) {
+      t = parts.join(' - ').trim();
+    }
+  }
+
+  t = t.replace(
+    /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
+    ''
+  );
+  t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
+
+  return t || 'Video';
+}
+
+function getRequestDomainName(req: Request): string {
+  const explicitDomain = String(req.query?.domain || '').trim();
+  const rawHost =
+    explicitDomain ||
+    String(req.headers['x-forwarded-host'] || req.headers.host || 'itsrirxtoolkit.vercel.app')
+      .split(',')[0]
+      .trim();
+  return rawHost.replace(/:\d+$/, '').replace(/^www\./i, '') || 'itsrirxtoolkit.vercel.app';
+}
+
+function buildDomainPrefixedFilename(
+  domainName: string,
+  rawTitle: string,
+  quality: string,
+  ext: string
+): string {
+  const cleanTitle = sanitizeFilename(cleanSocialTitle(rawTitle));
+  const cleanDomain = sanitizeFilename(domainName);
+  const prefix = `${cleanDomain} - `;
+  const base = cleanTitle.toLowerCase().startsWith(prefix.toLowerCase())
+    ? cleanTitle
+    : `${prefix}${cleanTitle}`;
+  return `${base} [${quality}].${ext}`;
 }
 
 interface YtDlpRawFormat {
@@ -575,10 +651,13 @@ async function tryTikWmInspect(url: string): Promise<MediaInspectResult | null> 
 
     if (formats.length === 0) return null;
 
+    const author =
+      d.author?.nickname || (d.author?.unique_id ? `@${d.author.unique_id}` : 'TikTok Creator');
+
     return {
       platform: 'tiktok',
-      title: d.title || 'TikTok Video',
-      author: d.author?.nickname || (d.author?.unique_id ? `@${d.author.unique_id}` : 'TikTok Creator'),
+      title: cleanSocialTitle(d.title || 'TikTok Video', author),
+      author,
       durationSeconds: d.duration || 0,
       durationLabel: formatDuration(d.duration),
       thumbnail: makeThumbProxyUrl(d.origin_cover || d.cover),
@@ -841,13 +920,17 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
     let author = ownerMatch ? decodeHtmlEntities(unescapeFacebookJsonString(ownerMatch[1])) : '';
     if (!author && rawTitle.includes(' | ')) {
       const parts = rawTitle.split(' | ');
-      author = parts[parts.length - 1].trim();
+      const lastPart = parts[parts.length - 1].trim();
+      if (!isEngagementSegment(lastPart)) {
+        author = lastPart;
+      }
     }
+    const cleanTitle = cleanSocialTitle(rawTitle, author);
     const rawThumb = thumbMatch ? decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1])) : '';
 
     return {
       platform: 'facebook',
-      title: rawTitle,
+      title: cleanTitle,
       author: author || 'Facebook Creator',
       durationSeconds,
       durationLabel: formatDuration(durationSeconds),
@@ -905,13 +988,15 @@ async function tryInstagramHtmlInspect(url: string): Promise<MediaInspectResult 
         html.match(/\\\"username\\\":\\\"([^\\"]+)\\\"/);
 
       const sizeBytes = await probeContentLength(videoUrl);
+      const author = userMatch ? `@${userMatch[1]}` : 'Instagram Creator';
+      const rawTitle = titleMatch
+        ? decodeHtmlEntities(unescapeFacebookJsonString(titleMatch[1])).replace(/ \| Instagram$/i, '').trim()
+        : 'Instagram Reel';
 
       return {
         platform: 'instagram',
-        title: titleMatch
-          ? decodeHtmlEntities(unescapeFacebookJsonString(titleMatch[1])).replace(/ \| Instagram$/i, '').trim()
-          : 'Instagram Reel',
-        author: userMatch ? `@${userMatch[1]}` : 'Instagram Creator',
+        title: cleanSocialTitle(rawTitle, author),
+        author,
         durationSeconds: 0,
         durationLabel: 'HD',
         thumbnail: thumbMatch ? makeThumbProxyUrl(decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1]))) : '',
@@ -941,70 +1026,145 @@ async function tryInstagramHtmlInspect(url: string): Promise<MediaInspectResult 
   return null;
 }
 
-async function tryYouTubeOembedFallback(url: string, warningMessage: string): Promise<MediaInspectResult | null> {
+async function tryYouTubeDirectInspect(url: string): Promise<MediaInspectResult | null> {
+  let title = '';
+  let author = 'YouTube Channel';
+  let durationSeconds = 0;
+  let thumbnail = '';
+  let size1080: number | null = null;
+  let size720: number | null = null;
+  let size360: number | null = null;
+  let sizeAudio: number | null = null;
+
   try {
-    const resp = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, {
-      signal: AbortSignal.timeout(7000),
+    const r = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(10000),
     });
-    if (!resp.ok) return null;
-    const d = (await resp.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
-    if (!d.title) return null;
-    return {
-      platform: 'youtube',
-      title: d.title,
-      author: d.author_name || 'YouTube Channel',
-      durationSeconds: 0,
-      durationLabel: 'HD / 4K',
-      thumbnail: makeThumbProxyUrl(d.thumbnail_url || ''),
-      sourceUrl: url,
-      extractor: 'oembed-local-fallback',
-      warningCode: 'YOUTUBE_BOT_CHECK',
-      warningMessage,
-      formats: [
-        {
-          id: 'yt-local-2160',
-          label: '4K Ultra HD (2160p) · Local Engine',
-          quality: '2160p',
-          ext: 'mp4',
-          type: 'video',
-          height: 2160,
-          fps: 60,
-          codec: 'MP4 + FFmpeg',
-          sizeBytes: null,
-          sizeLabel: 'Local PC',
-          badge: '4K UHD',
-        },
-        {
-          id: 'yt-local-1080',
-          label: 'Full HD (1080p) · Local Engine',
-          quality: '1080p',
-          ext: 'mp4',
-          type: 'video',
-          height: 1080,
-          fps: 60,
-          codec: 'H.264 + AAC',
-          sizeBytes: null,
-          sizeLabel: 'Local PC',
-          badge: 'Best HD',
-        },
-        {
-          id: 'yt-local-mp3',
-          label: 'MP3 Audio (320 kbps) · Local Engine',
-          quality: '320kbps',
-          ext: 'mp3',
-          type: 'audio',
-          height: 0,
-          fps: null,
-          codec: 'MP3',
-          sizeBytes: null,
-          sizeLabel: 'Local PC',
-          badge: 'Audio',
-        },
-      ],
-    };
+    if (r.ok) {
+      const d = (await r.json()) as {
+        success?: boolean;
+        title?: string;
+        author?: string;
+        duration?: number;
+        thumbnail?: string;
+        medias?: Array<{
+          type?: string;
+          height?: number;
+          extension?: string;
+          contentLength?: number | string;
+        }>;
+      };
+      if (d?.success && d?.title) {
+        title = d.title;
+        author = d.author || author;
+        durationSeconds = Number(d.duration || 0);
+        thumbnail = d.thumbnail || '';
+        const medias = Array.isArray(d.medias) ? d.medias : [];
+        const audioItem = medias.find((m) => m.type === 'audio' && m.contentLength);
+        const audioLen = audioItem ? Number(audioItem.contentLength) : 0;
+        const m1080 = medias.find((m) => m.height === 1080 && m.extension === 'mp4' && m.contentLength);
+        const m720 = medias.find((m) => m.height === 720 && m.extension === 'mp4' && m.contentLength);
+        const m360 = medias.find((m) => m.height === 360 && m.extension === 'mp4' && m.contentLength);
+
+        if (m1080) size1080 = Number(m1080.contentLength) + audioLen;
+        if (m720) size720 = Number(m720.contentLength) + audioLen;
+        if (m360) size360 = Number(m360.contentLength);
+        if (audioLen > 0) sizeAudio = audioLen;
+      }
+    }
   } catch {
-    return null;
+    // fallback to noembed below
   }
+
+  if (!title) {
+    try {
+      const resp = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`, {
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!resp.ok) return null;
+      const d = (await resp.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
+      if (!d.title) return null;
+      title = d.title;
+      author = d.author_name || 'YouTube Channel';
+      thumbnail = d.thumbnail_url || '';
+    } catch {
+      return null;
+    }
+  }
+
+  const cleanTitle = cleanSocialTitle(title, author);
+
+  return {
+    platform: 'youtube',
+    title: cleanTitle,
+    author,
+    durationSeconds,
+    durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
+    thumbnail: makeThumbProxyUrl(thumbnail),
+    sourceUrl: url,
+    extractor: 'yt-direct',
+    formats: [
+      {
+        id: 'yt-direct-1080',
+        label: 'Full HD Video (1080p)',
+        quality: '1080p',
+        ext: 'mp4',
+        type: 'video',
+        height: 1080,
+        fps: 60,
+        codec: 'H.264 + AAC',
+        sizeBytes: size1080,
+        sizeLabel: formatBytes(size1080),
+        badge: 'Best HD',
+      },
+      {
+        id: 'yt-direct-720',
+        label: 'HD Video (720p)',
+        quality: '720p',
+        ext: 'mp4',
+        type: 'video',
+        height: 720,
+        fps: 30,
+        codec: 'H.264 + AAC',
+        sizeBytes: size720,
+        sizeLabel: formatBytes(size720),
+        badge: 'Standard HD',
+      },
+      {
+        id: 'yt-direct-360',
+        label: 'Fast SD Video (360p)',
+        quality: '360p',
+        ext: 'mp4',
+        type: 'video',
+        height: 360,
+        fps: 30,
+        codec: 'H.264 + AAC',
+        sizeBytes: size360,
+        sizeLabel: formatBytes(size360),
+        badge: 'Fast SD',
+      },
+      {
+        id: 'yt-direct-mp3',
+        label: 'High-Quality Audio (320 kbps MP3)',
+        quality: '320kbps',
+        ext: 'mp3',
+        type: 'audio',
+        height: 0,
+        fps: null,
+        codec: 'MP3',
+        sizeBytes: sizeAudio,
+        sizeLabel: formatBytes(sizeAudio),
+        badge: 'Audio',
+      },
+    ],
+  };
 }
 
 export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResult> {
@@ -1041,10 +1201,11 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
         thumbUrl = makeThumbProxyUrl(thumbUrl);
       }
 
+      const author = data.uploader || data.channel || data.creator || platform.toUpperCase();
       return {
         platform,
-        title: data.fulltitle || data.title || 'Social Media Video',
-        author: data.uploader || data.channel || data.creator || platform.toUpperCase(),
+        title: cleanSocialTitle(data.fulltitle || data.title || 'Social Media Video', author),
+        author,
         durationSeconds,
         durationLabel: formatDuration(durationSeconds),
         thumbnail: thumbUrl,
@@ -1087,12 +1248,9 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
     if (ig) return ig;
   }
 
-  if (platform === 'youtube' && /Sign in to confirm you.?re not a bot|bot/i.test(lastErrorMsg)) {
-    const ytFallback = await tryYouTubeOembedFallback(
-      url,
-      'YouTube temporarily flagged cloud server IP verification. Clicking any format below will download a 1-Click Local PC Downloader (.bat) that saves the full 4K / 1080p MP4 or 320kbps MP3 directly to your Windows Downloads folder.'
-    );
-    if (ytFallback) return ytFallback;
+  if (platform === 'youtube') {
+    const ytDirect = await tryYouTubeDirectInspect(url);
+    if (ytDirect) return ytDirect;
   }
 
   if (platform === 'instagram') {
@@ -1175,6 +1333,139 @@ export async function proxyThumbnail(req: Request, res: Response): Promise<void>
   }
 }
 
+async function resolveNoTubeDownloadStream(
+  videoUrl: string,
+  formatCode: string
+): Promise<string | null> {
+  try {
+    const r1 = await fetch('https://s65.notube.net/recover_weight.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': FIREFOX_UA,
+        Referer: 'https://notube.net/',
+      },
+      body: new URLSearchParams({
+        url: videoUrl,
+        format: formatCode,
+        lang: 'en',
+        subscribed: 'false',
+      }).toString(),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r1.ok) return null;
+    const d1 = (await r1.json()) as { token?: string; name_mp4?: string };
+    if (!d1?.token) return null;
+
+    const r2 = await fetch('https://s65.notube.net/recover_file.php?lang=en', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': FIREFOX_UA,
+        Referer: 'https://notube.net/',
+      },
+      body: new URLSearchParams({
+        url: videoUrl,
+        format: formatCode,
+        name_mp4: d1.name_mp4 || '',
+        lang: 'en',
+        token: d1.token,
+        subscribed: 'false',
+        playlist: 'false',
+        adblock: 'false',
+      }).toString(),
+      signal: AbortSignal.timeout(35000),
+    });
+    if (!r2.ok) return null;
+
+    const dlPage = await fetch(`https://notube.net/en/download?token=${encodeURIComponent(d1.token)}`, {
+      headers: { 'User-Agent': FIREFOX_UA, Referer: 'https://notube.net/' },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!dlPage.ok) return null;
+    const html = await dlPage.text();
+    const dlMatch = html.match(/https?:\/\/s\d+\.notube\.net\/download\.php\?token=[^"'\s<>]+/i);
+    if (!dlMatch) return null;
+
+    return dlMatch[0].replace(/&amp;/g, '&');
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCliptoYouTubeMp3Response(
+  videoUrl: string
+): Promise<globalThis.Response | null> {
+  try {
+    const rCsrf = await fetch('https://www.clipto.com/api/csrf', {
+      headers: { 'User-Agent': FIREFOX_UA },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!rCsrf.ok) return null;
+    const getSetCookie = (rCsrf.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie;
+    const cookies = getSetCookie
+      ? getSetCookie.call(rCsrf.headers).map((c) => c.split(';')[0]).join('; ')
+      : rCsrf.headers.get('set-cookie') || '';
+    const dCsrf = (await rCsrf.json()) as { csrfToken?: string };
+    if (!dCsrf?.csrfToken) return null;
+
+    const mp3Url = `https://www.clipto.com/api/youtube/mp3?url=${encodeURIComponent(
+      videoUrl
+    )}&csrfToken=${encodeURIComponent(dCsrf.csrfToken)}`;
+    const resp = await fetch(mp3Url, {
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        Cookie: cookies,
+        Referer: 'https://www.clipto.com/media-downloader/youtube-downloader',
+      },
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!resp.ok || !resp.body) return null;
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/json')) return null;
+    return resp;
+  } catch {
+    return null;
+  }
+}
+
+async function pipeUpstreamToResponse(
+  upstream: globalThis.Response,
+  req: Request,
+  res: Response,
+  downloadFilename: string,
+  ext: string
+): Promise<void> {
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename*=UTF-8''${encodeURIComponent(downloadFilename)}`
+  );
+  res.setHeader('Content-Type', ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
+  const contentLen = upstream.headers.get('content-length');
+  if (contentLen) {
+    res.setHeader('Content-Length', contentLen);
+  }
+
+  if (!upstream.body) {
+    res.end();
+    return;
+  }
+
+  const reader = upstream.body.getReader();
+  req.on('close', () => {
+    reader.cancel().catch(() => {});
+  });
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      res.write(Buffer.from(value));
+    }
+  }
+  res.end();
+}
+
 export async function streamMediaDownload(req: Request, res: Response): Promise<void> {
   const rawUrl = String(req.query.url || '');
   const directUrl = String(req.query.directUrl || '');
@@ -1186,8 +1477,9 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
   const ext = String(req.query.ext || 'mp4').toLowerCase() === 'mp3' ? 'mp3' : 'mp4';
   const mode = String(req.query.mode || 'video') === 'audio' ? 'audio' : 'video';
   const quality = String(req.query.quality || 'HD').replace(/[^a-zA-Z0-9_-]/g, '');
-  const baseTitle = sanitizeFilename(String(req.query.title || 'ItsRiRx-Video'));
-  const downloadFilename = `${baseTitle} [${quality}].${ext}`;
+  const domainName = getRequestDomainName(req);
+  const rawTitle = String(req.query.title || 'Video');
+  const downloadFilename = buildDomainPrefixedFilename(domainName, rawTitle, quality, ext);
 
   try {
     validatePublicMediaUrl(rawUrl || directUrl);
@@ -1215,43 +1507,62 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
         !contentType.includes('text/html') &&
         !contentType.includes('application/json');
 
-      if (isValidStream && upstream.body) {
-        res.setHeader(
-          'Content-Disposition',
-          `attachment; filename*=UTF-8''${encodeURIComponent(downloadFilename)}`
-        );
-        res.setHeader('Content-Type', ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
-        const contentLen = upstream.headers.get('content-length');
-        if (contentLen) {
-          res.setHeader('Content-Length', contentLen);
-        }
-
-        const reader = upstream.body.getReader();
-        req.on('close', () => {
-          reader.cancel().catch(() => {});
-        });
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            res.write(Buffer.from(value));
-          }
-        }
-        res.end();
+      if (isValidStream) {
+        await pipeUpstreamToResponse(upstream, req, res, downloadFilename, ext);
         return;
       }
     } catch {
-      // Fall through to yt-dlp if direct CDN stream expired or failed
+      // Fall through if direct CDN stream expired or failed
     }
   }
 
-  // Strategy 2: yt-dlp + FFmpeg high-resolution merge into temp file and stream cleanly
   if (!rawUrl) {
     res.status(400).json({ error: 'Direct media stream expired and source URL was omitted.' });
     return;
   }
 
+  const parsedSourceUrl = validatePublicMediaUrl(rawUrl).toString();
+  const platform = detectPlatform(parsedSourceUrl);
+
+  // Strategy 2: Direct cloud YouTube MP3 / MP4 stream conversion (works without local yt-dlp bot blocks)
+  if (platform === 'youtube') {
+    if (ext === 'mp3' || mode === 'audio') {
+      const cliptoMp3 = await fetchCliptoYouTubeMp3Response(parsedSourceUrl);
+      if (cliptoMp3) {
+        await pipeUpstreamToResponse(cliptoMp3, req, res, downloadFilename, 'mp3');
+        return;
+      }
+    }
+
+    const formatCode =
+      ext === 'mp3' || mode === 'audio'
+        ? 'mp3hd'
+        : quality.includes('1080') || quality.includes('2160') || quality.includes('1440')
+        ? 'mp4hd'
+        : 'mp4';
+
+    const noTubeStreamUrl = await resolveNoTubeDownloadStream(parsedSourceUrl, formatCode);
+    if (noTubeStreamUrl) {
+      try {
+        const upstream = await safeFetch(noTubeStreamUrl, {
+          headers: {
+            'User-Agent': FIREFOX_UA,
+            Referer: 'https://notube.net/',
+          },
+          signal: AbortSignal.timeout(55000),
+        });
+        const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+        if (upstream.ok && upstream.body && !ct.includes('text/html')) {
+          await pipeUpstreamToResponse(upstream, req, res, downloadFilename, ext);
+          return;
+        }
+      } catch {
+        // fall through to yt-dlp
+      }
+    }
+  }
+
+  // Strategy 3: yt-dlp + FFmpeg high-resolution merge into temp file and stream cleanly
   const ytdlp = await ensureYtDlp();
   if (!ytdlp) {
     res.status(500).json({ error: 'Media download engine is not available on server.' });
@@ -1275,7 +1586,7 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
           '-o',
           outputTemplate,
           '--',
-          rawUrl,
+          parsedSourceUrl,
         ]
       : [
           '--no-playlist',
@@ -1288,7 +1599,7 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
           '-o',
           outputTemplate,
           '--',
-          rawUrl,
+          parsedSourceUrl,
         ];
 
   const cleanup = () => {
@@ -1330,7 +1641,7 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
     const filePath = path.join(tmpDir, files[0]);
     const stat = fs.statSync(filePath);
     const actualExt = path.extname(files[0]).replace('.', '').toLowerCase() || ext;
-    const finalName = `${baseTitle} [${quality}].${actualExt}`;
+    const finalName = buildDomainPrefixedFilename(domainName, rawTitle, quality, actualExt);
 
     res.setHeader(
       'Content-Disposition',

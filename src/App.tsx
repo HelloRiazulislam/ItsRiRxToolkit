@@ -30,8 +30,54 @@ import {
 } from './utils/scriptGenerator';
 import { SOFTWARE_APPS, SYSTEM_TWEAKS } from './data/toolkitCatalog';
 
+type ModuleTab = 'apps' | 'tweaks' | 'tools' | 'tester' | 'downloader' | 'install';
+
+const MODULE_PATH_MAP: Record<ModuleTab, string> = {
+  apps: '/software',
+  tweaks: '/tweaks',
+  tools: '/fix-center',
+  tester: '/tester-lab',
+  downloader: '/downloader',
+  install: '/install',
+};
+
+function resolveTabFromLocation(pathname: string, hash: string): ModuleTab {
+  const cleanPath = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const cleanHash = hash.toLowerCase().replace(/^#\/?/, '');
+  const slug = cleanPath === '/' ? cleanHash : cleanPath.slice(1);
+
+  switch (slug) {
+    case 'software':
+    case 'apps':
+    case 'store':
+      return 'apps';
+    case 'tweaks':
+    case 'system-tweaks':
+      return 'tweaks';
+    case 'fix-center':
+    case 'fixes':
+    case 'tools':
+      return 'tools';
+    case 'tester-lab':
+    case 'tester':
+      return 'tester';
+    case 'downloader':
+    case 'download':
+      return 'downloader';
+    case 'install':
+      return 'install';
+    default:
+      return 'apps';
+  }
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'apps' | 'tweaks' | 'tools' | 'tester' | 'downloader' | 'install'>('apps');
+  const [activeTab, setActiveTab] = useState<ModuleTab>(() => {
+    if (typeof window !== 'undefined') {
+      return resolveTabFromLocation(window.location.pathname, window.location.hash);
+    }
+    return 'apps';
+  });
   const [selectedApps, setSelectedApps] = useState<string[]>([]);
   const [selectedTweaks, setSelectedTweaks] = useState<string[]>([]);
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -48,12 +94,36 @@ export default function App() {
     return false;
   });
 
+  const navigateToTab = (tab: ModuleTab) => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const targetPath = MODULE_PATH_MAP[tab] || '/software';
+      const search = window.location.search || '';
+      const nextUrl = `${targetPath}${search}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ tab }, '', nextUrl);
+      }
+    }
+  };
+
   useEffect(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://itsrirx-toolkit.vercel.app';
     setHostUrl(origin);
 
-    // Read and parse URL Query Parameters for shareable configurations (?apps=...&tweaks=...)
     if (typeof window !== 'undefined') {
+      const initialTab = resolveTabFromLocation(window.location.pathname, window.location.hash);
+      setActiveTab(initialTab);
+      const canonicalPath = MODULE_PATH_MAP[initialTab];
+      if (window.location.pathname === '/' && !window.location.hash) {
+        window.history.replaceState({ tab: initialTab }, '', `${canonicalPath}${window.location.search}`);
+      }
+
+      const handlePopState = () => {
+        setActiveTab(resolveTabFromLocation(window.location.pathname, window.location.hash));
+      };
+      window.addEventListener('popstate', handlePopState);
+
+      // Read and parse URL Query Parameters for shareable configurations (?apps=...&tweaks=...)
       const params = new URLSearchParams(window.location.search);
       const appsParam = params.get('apps');
       const tweaksParam = params.get('tweaks');
@@ -78,6 +148,10 @@ export default function App() {
       if (loadedCount > 0) {
         showToast(`Loaded ${loadedCount} items from shared configuration link!`);
       }
+
+      return () => {
+        window.removeEventListener('popstate', handlePopState);
+      };
     }
   }, []);
 
@@ -429,7 +503,7 @@ exit`;
 
           {/* Right Header Navigation + Theme Toggle */}
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* Segmented Navigation Control */}
+            {/* Segmented Navigation Control with Dedicated Module Page Links */}
             <nav
               className={`flex items-center gap-1 p-1 rounded-2xl border transition-all backdrop-blur-xl overflow-x-auto ${
                 isDark
@@ -437,8 +511,12 @@ exit`;
                   : 'bg-slate-200/60 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)]'
               }`}
             >
-              <button
-                onClick={() => setActiveTab('apps')}
+              <a
+                href={MODULE_PATH_MAP.apps}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToTab('apps');
+                }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'apps'
                     ? 'bg-purple-600 text-white shadow-sm'
@@ -458,10 +536,14 @@ exit`;
                     {selectedApps.length}
                   </span>
                 )}
-              </button>
+              </a>
 
-              <button
-                onClick={() => setActiveTab('tweaks')}
+              <a
+                href={MODULE_PATH_MAP.tweaks}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToTab('tweaks');
+                }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tweaks'
                     ? 'bg-emerald-600 text-white shadow-sm'
@@ -481,10 +563,14 @@ exit`;
                     {selectedTweaks.length}
                   </span>
                 )}
-              </button>
+              </a>
 
-              <button
-                onClick={() => setActiveTab('tools')}
+              <a
+                href={MODULE_PATH_MAP.tools}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToTab('tools');
+                }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tools'
                     ? 'bg-cyan-600 text-white shadow-sm'
@@ -495,10 +581,14 @@ exit`;
               >
                 <Wrench className="w-4 h-4" />
                 <span>Fix Center</span>
-              </button>
+              </a>
 
-              <button
-                onClick={() => setActiveTab('tester')}
+              <a
+                href={MODULE_PATH_MAP.tester}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToTab('tester');
+                }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tester'
                     ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm'
@@ -514,10 +604,14 @@ exit`;
                 }`}>
                   Live
                 </span>
-              </button>
+              </a>
 
-              <button
-                onClick={() => setActiveTab('downloader')}
+              <a
+                href={MODULE_PATH_MAP.downloader}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToTab('downloader');
+                }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'downloader'
                     ? 'bg-cyan-600 text-white shadow-sm'
@@ -528,7 +622,7 @@ exit`;
               >
                 <Video className="w-4 h-4" />
                 <span>Downloader</span>
-              </button>
+              </a>
             </nav>
 
             {/* Light / Dark Mode Toggle Button */}
@@ -714,7 +808,7 @@ exit`;
             selectedApps={selectedApps}
             setSelectedApps={setSelectedApps}
             onNotify={showToast}
-            onNavigateToInstall={() => setActiveTab('install')}
+            onNavigateToInstall={() => navigateToTab('install')}
             isDark={isDark}
           />
         )}
@@ -725,7 +819,7 @@ exit`;
             selectedTweaks={selectedTweaks}
             setSelectedTweaks={setSelectedTweaks}
             onNotify={showToast}
-            onNavigateToInstall={() => setActiveTab('install')}
+            onNavigateToInstall={() => navigateToTab('install')}
             isDark={isDark}
           />
         )}
@@ -762,8 +856,8 @@ exit`;
             selectedTweaks={selectedTweaks}
             setSelectedTweaks={setSelectedTweaks}
             onNotify={showToast}
-            onNavigateToApps={() => setActiveTab('apps')}
-            onNavigateToTweaks={() => setActiveTab('tweaks')}
+            onNavigateToApps={() => navigateToTab('apps')}
+            onNavigateToTweaks={() => navigateToTab('tweaks')}
             isDark={isDark}
           />
         )}
@@ -780,7 +874,7 @@ exit`;
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setActiveTab('install')}
+                onClick={() => navigateToTab('install')}
                 className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-95"
               >
                 Go to Install ({totalSelectedCount}) <ArrowRight className="w-3.5 h-3.5" />

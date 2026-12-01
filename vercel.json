@@ -45,6 +45,10 @@
     {
       "source": "/api/media/download",
       "destination": "/api/media-download.js"
+    },
+    {
+      "source": "/(software|apps|store|tweaks|system-tweaks|fix-center|fixes|tools|tester-lab|tester|downloader|download|install)",
+      "destination": "/index.html"
     }
   ]
 }
