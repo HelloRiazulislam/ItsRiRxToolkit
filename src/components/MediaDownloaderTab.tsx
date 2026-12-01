@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Download,
   Link2,
@@ -12,8 +12,6 @@ import {
   Check,
   ExternalLink,
   Terminal,
-  History,
-  Trash2,
   ShieldCheck,
   Clapperboard,
   MonitorPlay,
@@ -57,21 +55,10 @@ export interface MediaInspectResult {
   warningMessage?: string;
 }
 
-interface MediaHistoryItem {
-  url: string;
-  title: string;
-  platform: MediaPlatform;
-  author: string;
-  durationLabel: string;
-  savedAt: string;
-}
-
 interface MediaDownloaderTabProps {
   onNotify: (msg: string) => void;
   isDark?: boolean;
 }
-
-const HISTORY_STORAGE_KEY = 'rirx-media-downloader-history';
 
 function detectClientPlatform(rawUrl: string): MediaPlatform {
   const lower = rawUrl.toLowerCase();
@@ -186,24 +173,6 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadProgressText, setDownloadProgressText] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [history, setHistory] = useState<MediaHistoryItem[]>(() => {
-    try {
-      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, 6)));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [history]);
 
   const detectedPlatform = useMemo(() => {
     if (!urlInput.trim()) return selectedGuidePlatform;
@@ -241,27 +210,24 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
         body: JSON.stringify({ url: cleaned })
       });
 
-      const data = await resp.json();
+      const rawText = await resp.text();
+      let data: Partial<MediaInspectResult> & { error?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          resp.status === 404
+            ? 'Media extraction API endpoint was not found on the server. Please redeploy or use the Local PC Engine (.bat).'
+            : 'Server returned an unexpected non-JSON response. Please try again or use the Local PC Engine (.bat).'
+        );
+      }
+
       if (!resp.ok) {
         throw new Error(data?.error || 'Could not inspect this video link.');
       }
 
       const inspected = data as MediaInspectResult;
       setResult(inspected);
-      setHistory((prev) => {
-        const filtered = prev.filter((h) => h.url !== inspected.sourceUrl);
-        return [
-          {
-            url: inspected.sourceUrl,
-            title: inspected.title,
-            platform: inspected.platform,
-            author: inspected.author,
-            durationLabel: inspected.durationLabel,
-            savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          },
-          ...filtered
-        ].slice(0, 6);
-      });
       onNotify(`Ready: ${inspected.formats.length} download options found`);
     } catch (err: unknown) {
       setResult(null);
@@ -980,79 +946,6 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                 })}
               </div>
             </div>
-          </div>
-        </section>
-      )}
-
-      {/* Recent Download Lookups (if any) */}
-      {history.length > 0 && (
-        <section
-          className={`rounded-3xl p-5 sm:p-6 border ${
-            isDark ? 'bg-zinc-900/60 border-zinc-800' : 'bg-white border-slate-200/90'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <div className="flex items-center gap-2">
-              <History className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-cyan-600'}`} />
-              <h2 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Recent Video Lookups
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setHistory([]);
-                onNotify('Cleared recent lookup history');
-              }}
-              className={`text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                isDark ? 'text-zinc-400 hover:text-rose-400' : 'text-slate-500 hover:text-rose-600'
-              }`}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {history.map((item) => {
-              const meta = getPlatformMeta(item.platform);
-              return (
-                <button
-                  key={item.url}
-                  type="button"
-                  onClick={() => void inspectUrl(item.url)}
-                  className={`text-left p-3.5 rounded-2xl border transition-colors cursor-pointer flex items-start gap-3 ${
-                    isDark
-                      ? 'bg-zinc-950/60 border-zinc-800 hover:border-cyan-500/40'
-                      : 'bg-slate-50/70 border-slate-200 hover:border-cyan-500/50 hover:bg-white'
-                  }`}
-                >
-                  <span className={`mt-0.5 shrink-0 ${meta.colorClass}`}>
-                    <PlatformIcon platform={item.platform} className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className={`text-xs font-bold truncate ${isDark ? 'text-zinc-100' : 'text-slate-900'}`}>
-                      {item.title}
-                    </p>
-                    <div
-                      className={`flex items-center gap-1.5 text-[11px] font-mono tabular-nums ${
-                        isDark ? 'text-zinc-400' : 'text-slate-500'
-                      }`}
-                    >
-                      <span>{meta.name}</span>
-                      {item.durationLabel && item.durationLabel !== '00:00' && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.durationLabel}</span>
-                        </>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span>{item.savedAt}</span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
           </div>
         </section>
       )}

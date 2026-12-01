@@ -33,6 +33,19 @@
     {
       "source": "/download/setup-rirx.bat",
       "destination": "/api/setup-rirx.js"
+    },
+    {
+      "source": "/api/media/inspect",
+      "destination": "/api/media-inspect.js"
+    },
+    {
+      "source": "/api/media/thumb",
+      "destination": "/api/media-thumb.js"
+    },
+    {
+      "source": "/api/media/download",
+      "destination": "/api/media-download.js"
     }
   ]
 }
+
