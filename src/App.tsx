@@ -15,13 +15,15 @@ import {
   ArrowRight,
   Cpu,
   Keyboard,
-  Wrench
+  Wrench,
+  Video
 } from 'lucide-react';
 import { SoftwareInstallerTab } from './components/SoftwareInstallerTab';
 import { SystemTweaksTab } from './components/SystemTweaksTab';
 import { InstallScreen } from './components/InstallScreen';
 import { PowerToolsTab } from './components/PowerToolsTab';
 import { HardwareTesterLab } from './components/HardwareTesterLab';
+import { MediaDownloaderTab } from './components/MediaDownloaderTab';
 import {
   generateBatchInstaller,
   triggerFileDownload
@@ -29,7 +31,7 @@ import {
 import { SOFTWARE_APPS, SYSTEM_TWEAKS } from './data/toolkitCatalog';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'apps' | 'tweaks' | 'tools' | 'tester' | 'install'>('apps');
+  const [activeTab, setActiveTab] = useState<'apps' | 'tweaks' | 'tools' | 'tester' | 'downloader' | 'install'>('apps');
   const [selectedApps, setSelectedApps] = useState<string[]>([]);
   const [selectedTweaks, setSelectedTweaks] = useState<string[]>([]);
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -425,11 +427,11 @@ exit`;
             </div>
           </div>
 
-          {/* Right Header Navigation: ONLY 2 Tabs + Theme Toggle */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Header Navigation + Theme Toggle */}
+          <div className="flex items-center gap-2.5 min-w-0">
             {/* Segmented Navigation Control */}
             <nav
-              className={`flex items-center gap-1 p-1 rounded-2xl border transition-all backdrop-blur-xl ${
+              className={`flex items-center gap-1 p-1 rounded-2xl border transition-all backdrop-blur-xl overflow-x-auto ${
                 isDark
                   ? 'bg-zinc-900/60 border-white/10'
                   : 'bg-slate-200/60 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)]'
@@ -437,7 +439,7 @@ exit`;
             >
               <button
                 onClick={() => setActiveTab('apps')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'apps'
                     ? 'bg-purple-600 text-white shadow-sm'
                     : isDark
@@ -460,7 +462,7 @@ exit`;
 
               <button
                 onClick={() => setActiveTab('tweaks')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tweaks'
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : isDark
@@ -483,7 +485,7 @@ exit`;
 
               <button
                 onClick={() => setActiveTab('tools')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tools'
                     ? 'bg-cyan-600 text-white shadow-sm'
                     : isDark
@@ -497,7 +499,7 @@ exit`;
 
               <button
                 onClick={() => setActiveTab('tester')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'tester'
                     ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm'
                     : isDark
@@ -513,12 +515,26 @@ exit`;
                   Live
                 </span>
               </button>
+
+              <button
+                onClick={() => setActiveTab('downloader')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeTab === 'downloader'
+                    ? 'bg-cyan-600 text-white shadow-sm'
+                    : isDark
+                    ? 'text-zinc-400 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Video className="w-4 h-4" />
+                <span>Downloader</span>
+              </button>
             </nav>
 
             {/* Light / Dark Mode Toggle Button */}
             <button
               onClick={toggleTheme}
-              className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-center backdrop-blur-xl ${
+              className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-center backdrop-blur-xl shrink-0 ${
                 isDark
                   ? 'bg-zinc-900/60 border-white/10 text-amber-400 hover:bg-zinc-800 hover:border-white/20 shadow-md shadow-black/20'
                   : 'bg-white/80 border-white/90 text-amber-600 hover:bg-white hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)] shadow-sm'
@@ -534,8 +550,8 @@ exit`;
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 relative z-10">
-        {/* Instant Remote PowerShell Endpoint Hero Strip - Hidden in Install, Tester & Fix Center modes */}
-        {activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'tools' && (
+        {/* Instant Remote PowerShell Endpoint Hero Strip - Hidden in Install, Tester, Downloader & Fix Center modes */}
+        {activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'tools' && activeTab !== 'downloader' && (
           <section
             className={`rounded-3xl p-5 md:p-6 backdrop-blur-2xl transition-all duration-300 relative overflow-hidden border ${
               isDark
@@ -730,7 +746,15 @@ exit`;
           />
         )}
 
-        {/* Tab 5: Ready to Install Screen matching user reference image */}
+        {/* Tab 5: High-Resolution Video & Media Downloader */}
+        {activeTab === 'downloader' && (
+          <MediaDownloaderTab
+            onNotify={showToast}
+            isDark={isDark}
+          />
+        )}
+
+        {/* Tab 6: Ready to Install Screen matching user reference image */}
         {activeTab === 'install' && (
           <InstallScreen
             selectedApps={selectedApps}
@@ -744,8 +768,8 @@ exit`;
           />
         )}
 
-        {/* Combined Setup Floating Bar if items are selected and not already in install or tester screen */}
-        {totalSelectedCount > 0 && activeTab !== 'install' && activeTab !== 'tester' && (
+        {/* Combined Setup Floating Bar if items are selected and not already in install, tester, or downloader screen */}
+        {totalSelectedCount > 0 && activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'downloader' && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/90 dark:bg-zinc-900/90 border border-purple-500/80 text-white px-5 py-3 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] flex flex-wrap items-center gap-3 backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5 duration-200">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-400 animate-ping" />

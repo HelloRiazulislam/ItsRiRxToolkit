@@ -2,11 +2,17 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  inspectMediaUrl,
+  proxyThumbnail,
+  streamMediaDownload,
+} from './server/mediaDownloader';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -327,7 +333,30 @@ cmd.exe /c pause | Out-Null
   return res.status(200).send(script);
 });
 
-// 4. Mount Vite in dev or static files in production
+// 7. Social Media & Video Downloader API (/api/media/*)
+app.post('/api/media/inspect', async (req, res) => {
+  const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+  if (!rawUrl) {
+    return res.status(400).json({ error: 'Please paste a valid video URL.' });
+  }
+  try {
+    const result = await inspectMediaUrl(rawUrl);
+    return res.status(200).json(result);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unable to analyze this video URL.';
+    return res.status(422).json({ error: message });
+  }
+});
+
+app.get('/api/media/thumb', (req, res) => {
+  void proxyThumbnail(req, res);
+});
+
+app.get('/api/media/download', (req, res) => {
+  void streamMediaDownload(req, res);
+});
+
+// 8. Mount Vite in dev or static files in production
 async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');

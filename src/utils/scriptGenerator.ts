@@ -2334,6 +2334,98 @@ exit
 }
 
 /**
+ * Media Downloader Local PC Engine: Downloads 4K/1080p MP4 or 320kbps MP3 directly to Downloads folder
+ * Uses Base64 UTF-16LE encoding for PowerShell to prevent any batch metacharacter issues.
+ */
+export function generateMediaLocalDownloadScript(
+  videoUrl: string,
+  height = 2160,
+  mode: 'video' | 'audio' = 'video'
+): string {
+  const safeUrl = videoUrl.trim();
+  const safeHeight = Number.isFinite(height) && height > 0 ? Math.min(Math.round(height), 4320) : 2160;
+  const escapedPsUrl = safeUrl.replace(/'/g, "''");
+
+  const psScript = `
+$ErrorActionPreference = 'Stop'
+$url = '${escapedPsUrl}'
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+if (-not (Test-Path $downloads)) { $downloads = [Environment]::GetFolderPath('Desktop') }
+$binDir = Join-Path $env:LOCALAPPDATA 'ItsRiRx-MediaEngine'
+New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+$ytdlp = Join-Path $binDir 'yt-dlp.exe'
+
+if (-not (Get-Command yt-dlp -ErrorAction SilentlyContinue) -and -not (Test-Path $ytdlp)) {
+  Write-Host '[1/3] Downloading latest yt-dlp engine...' -ForegroundColor Cyan
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' -OutFile $ytdlp -UseBasicParsing
+} elseif (Get-Command yt-dlp -ErrorAction SilentlyContinue) {
+  $ytdlp = (Get-Command yt-dlp).Source
+}
+
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+  Write-Host '[2/3] Installing FFmpeg via Winget for high-resolution audio/video merge...' -ForegroundColor Cyan
+  if (Get-Command winget -ErrorAction SilentlyContinue) {
+    winget install --id Gyan.FFmpeg -e --silent --accept-package-agreements --accept-source-agreements | Out-Null
+    $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
+  }
+}
+
+Write-Host '[3/3] Downloading high-resolution media to:' $downloads -ForegroundColor Green
+$outTpl = Join-Path $downloads '%(title).90s [%(height)sp].%(ext)s'
+${
+  mode === 'audio'
+    ? `& $ytdlp --no-playlist -x --audio-format mp3 --audio-quality 0 -o $outTpl -- $url`
+    : `& $ytdlp --no-playlist -f "bestvideo[height<=${safeHeight}]+bestaudio[ext=m4a]/bestvideo[height<=${safeHeight}]+bestaudio/best[height<=${safeHeight}]/best" --merge-output-format mp4 -o $outTpl -- $url`
+}
+Write-Host ''
+Write-Host '[SUCCESS] Saved to your Downloads folder!' -ForegroundColor Green
+`.trim();
+
+  // Encode PowerShell script as Base64 UTF-16LE for -EncodedCommand (100% immune to cmd.exe escaping)
+  const utf16Bytes = new Uint8Array(psScript.length * 2);
+  for (let i = 0; i < psScript.length; i++) {
+    const code = psScript.charCodeAt(i);
+    utf16Bytes[i * 2] = code & 0xff;
+    utf16Bytes[i * 2 + 1] = (code >> 8) & 0xff;
+  }
+  let binary = '';
+  for (let i = 0; i < utf16Bytes.length; i++) {
+    binary += String.fromCharCode(utf16Bytes[i]);
+  }
+  const encodedCmd = typeof btoa === 'function' ? btoa(binary) : '';
+
+  return `@echo off
+:: ============================================================================
+::   ItsRiRx Windows Tool Kit - High-Resolution Media Downloader Engine
+::   Supports Facebook, Instagram, TikTok, and YouTube (4K / 1080p / MP3)
+::   Website    : https://itsrirx-toolkit.vercel.app
+:: ============================================================================
+title ItsRiRx Media Downloader (${mode === 'audio' ? 'MP3 320kbps' : `${safeHeight}p MP4`})
+color 0b
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Unblock-File -LiteralPath '%~f0' -ErrorAction SilentlyContinue" >nul 2>&1
+cd /d "%~dp0"
+cls
+echo ============================================================================
+echo   ItsRiRx Media Downloader - High-Resolution Local Engine
+echo   Target Quality : ${mode === 'audio' ? 'MP3 Audio (320 kbps)' : `Up to ${safeHeight}p MP4 (H.264 + AAC)`}
+echo   Output Folder  : %USERPROFILE%\\Downloads
+echo ============================================================================
+echo.
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedCmd}
+
+echo.
+echo ============================================================================
+echo   All tasks finished! Press any key to close this window...
+echo ============================================================================
+pause >nul
+exit
+`;
+}
+
+/**
  * Triggers a native file download in the browser
  */
 export function triggerFileDownload(filename: string, content: string): void {
@@ -2347,7 +2439,3 @@ export function triggerFileDownload(filename: string, content: string): void {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
-
-
-
-
