@@ -147,10 +147,29 @@ export function isPrivateOrUnsafeHost(hostname: string): boolean {
   return false;
 }
 
+const FIREFOX_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0';
+const FB_CRAWLER_UA =
+  'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+
+export function extractCleanMediaUrl(rawInput: string): string {
+  const trimmed = String(rawInput || '').trim();
+  const firstHttpIdx = trimmed.search(/https?:\/\//i);
+  if (firstHttpIdx === -1) return trimmed;
+  let candidate = trimmed.slice(firstHttpIdx).split(/\s+/)[0];
+  const secondHttpMatch = candidate.slice(8).match(/([^=&?])(https?:\/\/)/i);
+  if (secondHttpMatch && secondHttpMatch.index !== undefined) {
+    const cutIdx = 8 + secondHttpMatch.index + 1;
+    candidate = candidate.slice(0, cutIdx);
+  }
+  return candidate;
+}
+
 export function validatePublicMediaUrl(rawUrl: string): URL {
+  const cleaned = extractCleanMediaUrl(rawUrl);
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(cleaned);
   } catch {
     throw new Error('Please enter a valid video URL starting with https://');
   }
@@ -573,17 +592,48 @@ async function tryTikWmInspect(url: string): Promise<MediaInspectResult | null> 
 }
 
 function unescapeFacebookJsonString(s: string): string {
-  return s
-    .replace(/\\u0025/g, '%')
-    .replace(/\\u002F/gi, '/')
-    .replace(/\\u003C/gi, '<')
-    .replace(/\\u003E/gi, '>')
-    .replace(/\\u0026/gi, '&')
-    .replace(/\\\//g, '/')
+  if (!s) return '';
+  try {
+    return JSON.parse(`"${s.replace(/"/g, '\\"')}"`);
+  } catch {
+    return s
+      .replace(/\\u0025/g, '%')
+      .replace(/\\u002F/gi, '/')
+      .replace(/\\u003C/gi, '<')
+      .replace(/\\u003E/gi, '>')
+      .replace(/\\u0026/gi, '&')
+      .replace(/\\\//g, '/')
+      .replace(/&amp;/g, '&')
+      .replace(/&#x2019;/gi, "'")
+      .replace(/&#xb7;/gi, '·')
+      .replace(/&quot;/g, '"');
+  }
+}
+
+function decodeHtmlEntities(s: string): string {
+  return String(s || '')
     .replace(/&amp;/g, '&')
     .replace(/&#x2019;/gi, "'")
+    .replace(/&#39;/g, "'")
     .replace(/&#xb7;/gi, '·')
-    .replace(/&quot;/g, '"');
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+async function probeContentLength(directUrl: string): Promise<number | null> {
+  try {
+    const resp = await safeFetch(directUrl, {
+      method: 'HEAD',
+      headers: { 'User-Agent': FIREFOX_UA },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!resp.ok) return null;
+    const len = Number(resp.headers.get('content-length') || 0);
+    return len > 0 ? len : null;
+  } catch {
+    return null;
+  }
 }
 
 async function resolveFacebookVideoUrl(initialUrl: string): Promise<{ finalUrl: string; videoId: string | null }> {
@@ -592,7 +642,9 @@ async function resolveFacebookVideoUrl(initialUrl: string): Promise<{ finalUrl: 
     const m =
       u.match(/\/reel\/(\d+)/i) ||
       u.match(/\/videos\/(?:[^/]+\/)?(\d+)/i) ||
-      u.match(/[?&]v=(\d+)/i);
+      u.match(/[?&]v=(\d+)/i) ||
+      u.match(/\/watch\/?\?v=(\d+)/i) ||
+      u.match(/story_fbid=(\d+)/i);
     return m ? m[1] : null;
   };
 
@@ -605,11 +657,9 @@ async function resolveFacebookVideoUrl(initialUrl: string): Promise<{ finalUrl: 
     const resp = await fetch(currentUrl, {
       redirect: 'manual',
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'User-Agent': FB_CRAWLER_UA,
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Sec-Fetch-Mode': 'navigate',
       },
       signal: AbortSignal.timeout(10000),
     });
@@ -622,44 +672,108 @@ async function resolveFacebookVideoUrl(initialUrl: string): Promise<{ finalUrl: 
       if (id) return { finalUrl: currentUrl, videoId: id };
       continue;
     }
+
+    if (resp.ok) {
+      const bodyText = await resp.text();
+      const bodyIdMatch =
+        bodyText.match(/media_id=(\d{8,25})/) ||
+        bodyText.match(/"video_id":"(\d{8,25})"/) ||
+        bodyText.match(/\/reel\/(\d{8,25})/) ||
+        bodyText.match(/\/videos\/(\d{8,25})/);
+      if (bodyIdMatch) {
+        return { finalUrl: currentUrl, videoId: bodyIdMatch[1] };
+      }
+    }
     break;
   }
 
   return { finalUrl: currentUrl, videoId: extractId(currentUrl) };
 }
 
+function extractFbStreamsFromHtml(html: string): { hdUrl: string | null; sdUrl: string | null } {
+  const hdPatterns = [
+    /"browser_native_hd_url":"([^"]+)"/g,
+    /"playable_url_quality_hd":"([^"]+)"/g,
+    /"hd_src_no_ratelimit":"([^"]+)"/g,
+    /"hd_src":"([^"]+)"/g,
+    /hd_src:"([^"]+)"/g,
+  ];
+  const sdPatterns = [
+    /"browser_native_sd_url":"([^"]+)"/g,
+    /"playable_url":"([^"]+)"/g,
+    /"sd_src_no_ratelimit":"([^"]+)"/g,
+    /"sd_src":"([^"]+)"/g,
+    /sd_src:"([^"]+)"/g,
+    /<meta\s+property="og:video(?::secure_url)?"\s+content="([^"]+)"/gi,
+  ];
+
+  let hdUrl: string | null = null;
+  for (const pat of hdPatterns) {
+    for (const m of html.matchAll(pat)) {
+      const candidate = decodeHtmlEntities(unescapeFacebookJsonString(m[1]));
+      if (candidate.startsWith('http') && !candidate.includes('lookaside.fbsbx.com')) {
+        hdUrl = candidate;
+        break;
+      }
+    }
+    if (hdUrl) break;
+  }
+
+  let sdUrl: string | null = null;
+  for (const pat of sdPatterns) {
+    for (const m of html.matchAll(pat)) {
+      const candidate = decodeHtmlEntities(unescapeFacebookJsonString(m[1]));
+      if (candidate.startsWith('http') && !candidate.includes('lookaside.fbsbx.com')) {
+        sdUrl = candidate;
+        break;
+      }
+    }
+    if (sdUrl) break;
+  }
+
+  return { hdUrl, sdUrl };
+}
+
 async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult | null> {
   try {
     const { finalUrl, videoId } = await resolveFacebookVideoUrl(url);
-    const targetFetchUrl = videoId
-      ? `https://m.facebook.com/watch/?v=${videoId}&_rdr`
-      : finalUrl;
+    const candidateUrls: string[] = [];
+    if (videoId) {
+      candidateUrls.push(`https://m.facebook.com/watch/?v=${videoId}&_rdr`);
+      candidateUrls.push(`https://www.facebook.com/watch/?v=${videoId}`);
+      candidateUrls.push(`https://www.facebook.com/reel/${videoId}`);
+    }
+    if (!candidateUrls.includes(finalUrl)) {
+      candidateUrls.push(finalUrl);
+    }
 
-    const resp = await safeFetch(targetFetchUrl, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Sec-Fetch-Mode': 'navigate',
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!resp.ok) return null;
-    const html = await resp.text();
+    let html = '';
+    let hdUrl: string | null = null;
+    let sdUrl: string | null = null;
 
-    const hdMatch =
-      html.match(/"browser_native_hd_url":"([^"]+)"/) ||
-      html.match(/"playable_url_quality_hd":"([^"]+)"/) ||
-      html.match(/hd_src:"([^"]+)"/);
-    const sdMatch =
-      html.match(/"browser_native_sd_url":"([^"]+)"/) ||
-      html.match(/"playable_url":"([^"]+)"/) ||
-      html.match(/sd_src:"([^"]+)"/) ||
-      html.match(/<meta\s+property="og:video(?::secure_url)?"\s+content="([^"]+)"/i);
-
-    const hdUrl = hdMatch ? unescapeFacebookJsonString(hdMatch[1]) : null;
-    const sdUrl = sdMatch ? unescapeFacebookJsonString(sdMatch[1]) : null;
+    for (const targetFetchUrl of candidateUrls) {
+      try {
+        const resp = await safeFetch(targetFetchUrl, {
+          headers: {
+            'User-Agent': FIREFOX_UA,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+          },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!resp.ok) continue;
+        const pageHtml = await resp.text();
+        const extracted = extractFbStreamsFromHtml(pageHtml);
+        if (extracted.hdUrl || extracted.sdUrl) {
+          html = pageHtml;
+          hdUrl = extracted.hdUrl;
+          sdUrl = extracted.sdUrl;
+          break;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
 
     if (!hdUrl && !sdUrl) return null;
 
@@ -669,12 +783,23 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
     const thumbMatch =
       html.match(/"preferred_thumbnail":\{"image":\{"uri":"([^"]+)"/) ||
       html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i);
-    const durMatch = html.match(/"duration_in_sec":(\d+)/) || html.match(/"playable_duration_in_ms":(\d+)/);
+    const ownerMatch =
+      html.match(/"owner":\{"__typename":"(?:User|Page)","id":"[^"]+","name":"([^"]+)"/) ||
+      html.match(/"actors":\[\{"__typename":"(?:User|Page)","name":"([^"]+)"/);
+    const durMatch =
+      html.match(/"playable_duration_in_ms":(\d+)/) ||
+      html.match(/"duration_in_sec":(\d+)/) ||
+      html.match(/"length_in_second":(\d+)/);
     let durationSeconds = 0;
     if (durMatch) {
       const val = Number(durMatch[1]);
-      durationSeconds = val > 10000 ? Math.round(val / 1000) : val;
+      durationSeconds = val > 1000 ? Math.round(val / 1000) : val;
     }
+
+    const [hdSize, sdSize] = await Promise.all([
+      hdUrl ? probeContentLength(hdUrl) : Promise.resolve(null),
+      sdUrl ? probeContentLength(sdUrl) : Promise.resolve(null),
+    ]);
 
     const formats: MediaFormatOption[] = [];
     if (hdUrl) {
@@ -687,8 +812,8 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
         height: 1080,
         fps: 30,
         codec: 'H.264 + AAC',
-        sizeBytes: null,
-        sizeLabel: 'Auto',
+        sizeBytes: hdSize,
+        sizeLabel: formatBytes(hdSize),
         badge: 'Best HD',
         directUrl: hdUrl,
       });
@@ -703,22 +828,27 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
         height: 360,
         fps: 30,
         codec: 'H.264 + AAC',
-        sizeBytes: null,
-        sizeLabel: 'Auto',
+        sizeBytes: sdSize,
+        sizeLabel: formatBytes(sdSize),
         badge: hdUrl ? 'Fast SD' : 'Standard',
         directUrl: sdUrl,
       });
     }
 
     const rawTitle = titleMatch
-      ? unescapeFacebookJsonString(titleMatch[1]).replace(/ \| Facebook$/i, '').trim()
-      : 'Facebook Video';
-    const rawThumb = thumbMatch ? unescapeFacebookJsonString(thumbMatch[1]) : '';
+      ? decodeHtmlEntities(unescapeFacebookJsonString(titleMatch[1])).replace(/ \| Facebook$/i, '').trim()
+      : 'Facebook Reel';
+    let author = ownerMatch ? decodeHtmlEntities(unescapeFacebookJsonString(ownerMatch[1])) : '';
+    if (!author && rawTitle.includes(' | ')) {
+      const parts = rawTitle.split(' | ');
+      author = parts[parts.length - 1].trim();
+    }
+    const rawThumb = thumbMatch ? decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1])) : '';
 
     return {
       platform: 'facebook',
       title: rawTitle,
-      author: 'Facebook Video',
+      author: author || 'Facebook Creator',
       durationSeconds,
       durationLabel: formatDuration(durationSeconds),
       thumbnail: rawThumb
@@ -734,63 +864,81 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
 }
 
 async function tryInstagramHtmlInspect(url: string): Promise<MediaInspectResult | null> {
-  try {
-    const resp = await safeFetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Sec-Fetch-Mode': 'navigate',
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!resp.ok) return null;
-    const html = await resp.text();
-
-    const videoUrlMatch =
-      html.match(/"video_versions":\[\{"[^}]*"url":"([^"]+)"/) ||
-      html.match(/"video_url":"([^"]+)"/) ||
-      html.match(/<meta\s+property="og:video(?::secure_url)?"\s+content="([^"]+)"/i);
-
-    if (!videoUrlMatch) return null;
-    const videoUrl = unescapeFacebookJsonString(videoUrlMatch[1]);
-
-    const thumbMatch = html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i);
-    const titleMatch = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
-    const userMatch = html.match(/"username":"([^"]+)"/);
-
-    return {
-      platform: 'instagram',
-      title: titleMatch
-        ? unescapeFacebookJsonString(titleMatch[1]).replace(/ \| Instagram$/i, '').trim()
-        : 'Instagram Reel',
-      author: userMatch ? `@${userMatch[1]}` : 'Instagram Creator',
-      durationSeconds: 0,
-      durationLabel: 'HD',
-      thumbnail: thumbMatch ? makeThumbProxyUrl(unescapeFacebookJsonString(thumbMatch[1])) : '',
-      sourceUrl: url,
-      extractor: 'ig-direct',
-      formats: [
-        {
-          id: 'ig-direct-hd',
-          label: 'Full HD Video (1080p / 720p)',
-          quality: '1080p',
-          ext: 'mp4',
-          type: 'video',
-          height: 1080,
-          fps: 30,
-          codec: 'H.264 + AAC',
-          sizeBytes: null,
-          sizeLabel: 'Auto',
-          badge: 'Best HD',
-          directUrl: videoUrl,
-        },
-      ],
-    };
-  } catch {
-    return null;
+  const shortcodeMatch = url.match(/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+  const shortcode = shortcodeMatch ? shortcodeMatch[1] : null;
+  const candidateUrls = [url];
+  if (shortcode) {
+    candidateUrls.push(`https://www.instagram.com/p/${shortcode}/embed/captioned/`);
+    candidateUrls.push(`https://www.instagram.com/reel/${shortcode}/embed/`);
   }
+
+  for (const targetUrl of candidateUrls) {
+    try {
+      const resp = await safeFetch(targetUrl, {
+        headers: {
+          'User-Agent': FIREFOX_UA,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!resp.ok) continue;
+      const html = await resp.text();
+
+      const videoUrlMatch =
+        html.match(/"video_versions":\[\{"[^}]*"url":"([^"]+)"/) ||
+        html.match(/"video_url":"([^"]+)"/) ||
+        html.match(/\\\"video_url\\\":\\\"([^\\"]+)\\\"/) ||
+        html.match(/<meta\s+property="og:video(?::secure_url)?"\s+content="([^"]+)"/i);
+
+      if (!videoUrlMatch) continue;
+      const videoUrl = decodeHtmlEntities(unescapeFacebookJsonString(videoUrlMatch[1]));
+      if (!videoUrl.startsWith('http')) continue;
+
+      const thumbMatch =
+        html.match(/"display_url":"([^"]+)"/) ||
+        html.match(/\\\"display_url\\\":\\\"([^\\"]+)\\\"/) ||
+        html.match(/<meta\s+property="og:image"\s+content="([^"]+)"/i);
+      const titleMatch = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
+      const userMatch =
+        html.match(/"username":"([^"]+)"/) ||
+        html.match(/\\\"username\\\":\\\"([^\\"]+)\\\"/);
+
+      const sizeBytes = await probeContentLength(videoUrl);
+
+      return {
+        platform: 'instagram',
+        title: titleMatch
+          ? decodeHtmlEntities(unescapeFacebookJsonString(titleMatch[1])).replace(/ \| Instagram$/i, '').trim()
+          : 'Instagram Reel',
+        author: userMatch ? `@${userMatch[1]}` : 'Instagram Creator',
+        durationSeconds: 0,
+        durationLabel: 'HD',
+        thumbnail: thumbMatch ? makeThumbProxyUrl(decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1]))) : '',
+        sourceUrl: url,
+        extractor: 'ig-direct',
+        formats: [
+          {
+            id: 'ig-direct-hd',
+            label: 'Full HD Video (1080p / 720p)',
+            quality: '1080p',
+            ext: 'mp4',
+            type: 'video',
+            height: 1080,
+            fps: 30,
+            codec: 'H.264 + AAC',
+            sizeBytes,
+            sizeLabel: formatBytes(sizeBytes),
+            badge: 'Best HD',
+            directUrl: videoUrl,
+          },
+        ],
+      };
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
 }
 
 async function tryYouTubeOembedFallback(url: string, warningMessage: string): Promise<MediaInspectResult | null> {
@@ -1004,8 +1152,7 @@ export async function proxyThumbnail(req: Request, res: Response): Promise<void>
     const parsed = validatePublicMediaUrl(raw);
     const resp = await safeFetch(parsed.toString(), {
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'User-Agent': FIREFOX_UA,
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
       },
       signal: AbortSignal.timeout(10000),
@@ -1055,8 +1202,7 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
       const parsedDirect = validatePublicMediaUrl(directUrl);
       const upstream = await safeFetch(parsedDirect.toString(), {
         headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'User-Agent': FIREFOX_UA,
           Referer: rawUrl || `${parsedDirect.origin}/`,
         },
         signal: AbortSignal.timeout(60000),

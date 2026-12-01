@@ -60,6 +60,19 @@ interface MediaDownloaderTabProps {
   isDark?: boolean;
 }
 
+function normalizeMediaUrlInput(rawInput: string): string {
+  const trimmed = String(rawInput || '').trim();
+  const firstHttpIdx = trimmed.search(/https?:\/\//i);
+  if (firstHttpIdx === -1) return trimmed;
+  let candidate = trimmed.slice(firstHttpIdx).split(/\s+/)[0];
+  const secondHttpMatch = candidate.slice(8).match(/([^=&?])(https?:\/\/)/i);
+  if (secondHttpMatch && secondHttpMatch.index !== undefined) {
+    const cutIdx = 8 + secondHttpMatch.index + 1;
+    candidate = candidate.slice(0, cutIdx);
+  }
+  return candidate;
+}
+
 function detectClientPlatform(rawUrl: string): MediaPlatform {
   const lower = rawUrl.toLowerCase();
   if (lower.includes('facebook.com') || lower.includes('fb.watch') || lower.includes('fb.com')) {
@@ -191,7 +204,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
   }, [result, formatFilter]);
 
   const inspectUrl = async (targetUrl: string) => {
-    const cleaned = targetUrl.trim();
+    const cleaned = normalizeMediaUrlInput(targetUrl);
     if (!cleaned) {
       setErrorMsg('Please paste a Facebook, Instagram, TikTok, or YouTube video URL first.');
       return;
@@ -248,7 +261,8 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     try {
       const text = await navigator.clipboard.readText();
       if (text && text.trim()) {
-        setUrlInput(text.trim());
+        const cleaned = normalizeMediaUrlInput(text);
+        setUrlInput(cleaned);
         onNotify('Pasted video link from clipboard');
       } else {
         onNotify('Clipboard is empty');
@@ -474,9 +488,17 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                   />
                 </span>
                 <input
-                  type="url"
+                  type="text"
                   value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
+                  onChange={(e) => setUrlInput(normalizeMediaUrlInput(e.target.value))}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData('text') || '';
+                    if (/https?:\/\//i.test(pasted)) {
+                      e.preventDefault();
+                      const cleaned = normalizeMediaUrlInput(pasted);
+                      setUrlInput(cleaned);
+                    }
+                  }}
                   placeholder="Paste Facebook, Instagram, TikTok, or YouTube video URL here..."
                   aria-label="Video URL"
                   className={`w-full py-2.5 bg-transparent text-sm font-medium focus:outline-none ${
