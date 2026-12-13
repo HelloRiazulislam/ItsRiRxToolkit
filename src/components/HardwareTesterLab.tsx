@@ -1122,13 +1122,16 @@ ${recentRowsHtml}
 </body>
 </html>`;
 
-    const blob = new Blob([htmlContent], { type: 'text/html' });
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `battery-report.html`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
     onNotify('Real-Time Windows battery-report.html downloaded!');
   };
 
@@ -1227,7 +1230,7 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
       </div>
 
       {/* Sub-Navigation Selector Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-1.5 rounded-2xl bg-slate-200/50 dark:bg-zinc-900/50 border border-slate-300/40 dark:border-white/10 backdrop-blur-xl">
+      <div className="flex flex-nowrap overflow-x-auto lg:grid lg:grid-cols-7 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-200/50 dark:bg-zinc-900/50 border border-slate-300/40 dark:border-white/10 backdrop-blur-xl scrollbar-none">
         {[
           { id: 'keyboard', name: 'Keyboard', icon: Keyboard },
           { id: 'mouse', name: 'Mouse & DPI', icon: Mouse },
@@ -1243,7 +1246,7 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
             <button
               key={item.id}
               onClick={() => setActiveTest(item.id as typeof activeTest)}
-              className={`px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 isSelected
                   ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25'
                   : isDark
@@ -1367,56 +1370,61 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
             </div>
 
             {/* PROPORTIONAL 100% CONTAINER FIT 104-KEY MATRIX */}
-            <div className="p-2 sm:p-4 rounded-3xl bg-zinc-950 border border-zinc-800/90 shadow-2xl overflow-hidden select-none">
-              <div className="w-full space-y-1.5 sm:space-y-2">
-                {MAIN_KEYBOARD_ROWS.map((mainRow, rIdx) => {
-                  const navRow = NAV_CLUSTER_ROWS[rIdx] || [];
-                  const numpadRow = NUMPAD_ROWS[rIdx] || [];
+            <div className="md:hidden text-center text-[11px] text-zinc-400 py-1 flex items-center justify-center gap-1.5">
+              <span>Swipe horizontally to view all 104 keys & numpad</span>
+            </div>
+            <div className="overflow-x-auto pb-2 -mx-2 px-2 scrollbar-none">
+              <div className="min-w-[760px] p-2 sm:p-4 rounded-3xl bg-zinc-950 border border-zinc-800/90 shadow-2xl overflow-hidden select-none">
+                <div className="w-full space-y-1.5 sm:space-y-2">
+                  {MAIN_KEYBOARD_ROWS.map((mainRow, rIdx) => {
+                    const navRow = NAV_CLUSTER_ROWS[rIdx] || [];
+                    const numpadRow = NUMPAD_ROWS[rIdx] || [];
 
-                  return (
-                    <div key={rIdx} className="flex items-center gap-1.5 sm:gap-2.5 w-full">
-                      {/* 1. Main Alphanumeric Section (15u Ratio) */}
-                      <div className="flex gap-1 flex-[15]">
-                        {mainRow.map((k, idx) => renderKeyCap(k, idx))}
+                    return (
+                      <div key={rIdx} className="flex items-center gap-1.5 sm:gap-2.5 w-full">
+                        {/* 1. Main Alphanumeric Section (15u Ratio) */}
+                        <div className="flex gap-1 flex-[15]">
+                          {mainRow.map((k, idx) => renderKeyCap(k, idx))}
+                        </div>
+
+                        {/* Thin Vertical Gutter */}
+                        <div className="w-[1px] h-9 sm:h-10 bg-zinc-800/60 shrink-0" />
+
+                        {/* 2. Navigation Cluster Section (3u Ratio) */}
+                        <div className="flex gap-1 flex-[3]">
+                          {navRow.map((k, idx) => renderKeyCap(k, idx))}
+                        </div>
+
+                        {/* Thin Vertical Gutter */}
+                        <div className="w-[1px] h-9 sm:h-10 bg-zinc-800/60 shrink-0" />
+
+                        {/* 3. Right-Side Numpad Section (4u Ratio) */}
+                        <div className="flex gap-1 flex-[4]">
+                          {numpadRow.map((k, idx) => renderKeyCap(k, idx))}
+                        </div>
                       </div>
-
-                      {/* Thin Vertical Gutter */}
-                      <div className="w-[1px] h-9 sm:h-10 bg-zinc-800/60 shrink-0" />
-
-                      {/* 2. Navigation Cluster Section (3u Ratio) */}
-                      <div className="flex gap-1 flex-[3]">
-                        {navRow.map((k, idx) => renderKeyCap(k, idx))}
-                      </div>
-
-                      {/* Thin Vertical Gutter */}
-                      <div className="w-[1px] h-9 sm:h-10 bg-zinc-800/60 shrink-0" />
-
-                      {/* 3. Right-Side Numpad Section (4u Ratio) */}
-                      <div className="flex gap-1 flex-[4]">
-                        {numpadRow.map((k, idx) => renderKeyCap(k, idx))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Bottom Color Key Legend */}
-              <div className="mt-3.5 pt-3 border-t border-zinc-800/70 flex flex-wrap items-center justify-between text-[11px] text-zinc-400 gap-2">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded bg-zinc-850 border border-zinc-700 inline-block" />
-                    <span>Untested</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded bg-amber-400 border border-amber-300 inline-block" />
-                    <span>Held Down</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded bg-emerald-600 border border-emerald-400 inline-block" />
-                    <span>Verified (Passed)</span>
-                  </div>
+                    );
+                  })}
                 </div>
-                <span className="text-zinc-500 font-mono text-[10px]">104-Key Desktop Proportional Fit Layout</span>
+
+                {/* Bottom Color Key Legend */}
+                <div className="mt-3.5 pt-3 border-t border-zinc-800/70 flex flex-wrap items-center justify-between text-[11px] text-zinc-400 gap-2">
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-zinc-850 border border-zinc-700 inline-block" />
+                      <span>Untested</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-amber-400 border border-amber-300 inline-block" />
+                      <span>Held Down</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded bg-emerald-600 border border-emerald-400 inline-block" />
+                      <span>Verified (Passed)</span>
+                    </div>
+                  </div>
+                  <span className="text-zinc-500 font-mono text-[10px]">104-Key Desktop Proportional Fit Layout</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1487,7 +1495,7 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
                 </div>
 
                 {/* TOP-DOWN ULTRA-MODERN ERGONOMIC HARDWARE MOUSE (ZERO TEXT CLUTTER) */}
-                <div className="relative w-72 sm:w-80 h-[420px] select-none flex items-center justify-center my-2">
+                <div className="relative w-64 sm:w-80 h-[380px] sm:h-[420px] select-none flex items-center justify-center my-2 scale-90 sm:scale-100 origin-center">
                   
                   {/* Outer Ambient RGB Underglow Halo */}
                   <div
@@ -2354,14 +2362,14 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
                 }`}
               >
                 {/* Modal Top Header Bar */}
-                <div className="sticky top-0 z-20 px-6 py-4 border-b flex items-center justify-between backdrop-blur-xl bg-slate-900/90 text-white border-zinc-800">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold">
+                <div className="sticky top-0 z-20 px-4 sm:px-6 py-3 sm:py-4 border-b flex flex-wrap items-center justify-between gap-3 backdrop-blur-xl bg-slate-900/90 text-white border-zinc-800">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold shrink-0">
                       ⚡
                     </div>
                     <div>
-                      <h3 className="text-base font-bold text-white">Windows Battery Report Viewer</h3>
-                      <p className="text-[11px] text-zinc-400 font-mono">Generated via powercfg /batteryreport</p>
+                      <h3 className="text-sm sm:text-base font-bold text-white">Windows Battery Report Viewer</h3>
+                      <p className="text-[10px] sm:text-[11px] text-zinc-400 font-mono">Generated via powercfg /batteryreport</p>
                     </div>
                   </div>
 
@@ -2372,7 +2380,7 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
                       title="Download raw HTML file"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Download HTML</span>
+                      <span>HTML</span>
                     </button>
 
                     <button
@@ -2393,62 +2401,66 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
                 </div>
 
                 {/* AUTHENTIC WINDOWS BATTERY REPORT DOCUMENT CONTAINER */}
-                <div className="p-6 sm:p-10 space-y-8 bg-white text-slate-900 font-sans">
+                <div className="p-4 sm:p-10 space-y-6 sm:space-y-8 bg-white text-slate-900 font-sans">
                   
                   {/* Document Title Header */}
                   <div className="border-b-2 border-[#0078d4] pb-3">
-                    <h1 className="text-3xl font-light tracking-wide text-[#0078d4]">BATTERY REPORT</h1>
+                    <h1 className="text-2xl sm:text-3xl font-light tracking-wide text-[#0078d4]">BATTERY REPORT</h1>
                   </div>
 
                   {/* System Parameters Table */}
                   <div className="space-y-1">
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
-                          <th className="text-left p-2.5 font-bold w-1/3">PARAMETER</th>
-                          <th className="text-left p-2.5 font-bold">VALUE</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr><td className="p-2.5 font-medium text-slate-500">COMPUTER NAME</td><td className="p-2.5 font-mono font-bold text-slate-900">{computerName}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">SYSTEM PRODUCT NAME</td><td className="p-2.5 font-bold text-slate-900">{laptopModel}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">BIOS</td><td className="p-2.5 font-mono">{biosInfo}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">OS BUILD</td><td className="p-2.5 font-mono">{osBuildInfo}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">PLATFORM ROLE</td><td className="p-2.5 font-semibold text-emerald-700">{platformRole}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">REPORT TIME</td><td className="p-2.5 font-mono text-slate-700">{reportDate}</td></tr>
-                      </tbody>
-                    </table>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
+                            <th className="text-left p-2.5 font-bold w-1/3">PARAMETER</th>
+                            <th className="text-left p-2.5 font-bold">VALUE</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          <tr><td className="p-2.5 font-medium text-slate-500">COMPUTER NAME</td><td className="p-2.5 font-mono font-bold text-slate-900">{computerName}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">SYSTEM PRODUCT NAME</td><td className="p-2.5 font-bold text-slate-900">{laptopModel}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">BIOS</td><td className="p-2.5 font-mono">{biosInfo}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">OS BUILD</td><td className="p-2.5 font-mono">{osBuildInfo}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">PLATFORM ROLE</td><td className="p-2.5 font-semibold text-emerald-700">{platformRole}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">REPORT TIME</td><td className="p-2.5 font-mono text-slate-700">{reportDate}</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   {/* Installed Batteries Section */}
                   <div className="space-y-2">
                     <h2 className="text-xl font-normal text-[#0078d4] border-b border-slate-200 pb-1.5">Installed Batteries</h2>
                     <p className="text-xs text-slate-500">Information about each currently installed battery</p>
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
-                          <th className="text-left p-2.5 font-bold w-1/3">FIELD</th>
-                          <th className="text-left p-2.5 font-bold">BATTERY 1</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr><td className="p-2.5 font-medium text-slate-500">NAME</td><td className="p-2.5 font-bold">Primary Battery (BAT0)</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">MANUFACTURER</td><td className="p-2.5">{batteryManufacturer}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">SERIAL NUMBER</td><td className="p-2.5 font-mono">{batterySerial}</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">CHEMISTRY</td><td className="p-2.5 font-bold text-emerald-700">LION (Lithium-Ion Polymer)</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">DESIGN CAPACITY</td><td className="p-2.5 font-mono font-bold">{designCapacityMwh.toLocaleString()} mWh</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">FULL CHARGE CAPACITY</td><td className="p-2.5 font-mono font-bold text-[#0078d4]">{fullChargeCapacityMwh.toLocaleString()} mWh</td></tr>
-                        <tr><td className="p-2.5 font-medium text-slate-500">CYCLE COUNT</td><td className="p-2.5 font-mono font-bold">{batteryCycleCount}</td></tr>
-                        <tr>
-                          <td className="p-2.5 font-medium text-slate-500">CALCULATED HEALTH</td>
-                          <td className="p-2.5">
-                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {Math.round((fullChargeCapacityMwh / designCapacityMwh) * 100)}% Capacity Retention ({fullChargeCapacityMwh >= designCapacityMwh * 0.8 ? 'Good Health' : 'Service Warning'})
-                            </span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
+                            <th className="text-left p-2.5 font-bold w-1/3">FIELD</th>
+                            <th className="text-left p-2.5 font-bold">BATTERY 1</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          <tr><td className="p-2.5 font-medium text-slate-500">NAME</td><td className="p-2.5 font-bold">Primary Battery (BAT0)</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">MANUFACTURER</td><td className="p-2.5">{batteryManufacturer}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">SERIAL NUMBER</td><td className="p-2.5 font-mono">{batterySerial}</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">CHEMISTRY</td><td className="p-2.5 font-bold text-emerald-700">LION (Lithium-Ion Polymer)</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">DESIGN CAPACITY</td><td className="p-2.5 font-mono font-bold">{designCapacityMwh.toLocaleString()} mWh</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">FULL CHARGE CAPACITY</td><td className="p-2.5 font-mono font-bold text-[#0078d4]">{fullChargeCapacityMwh.toLocaleString()} mWh</td></tr>
+                          <tr><td className="p-2.5 font-medium text-slate-500">CYCLE COUNT</td><td className="p-2.5 font-mono font-bold">{batteryCycleCount}</td></tr>
+                          <tr>
+                            <td className="p-2.5 font-medium text-slate-500">CALCULATED HEALTH</td>
+                            <td className="p-2.5">
+                              <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {Math.round((fullChargeCapacityMwh / designCapacityMwh) * 100)}% Capacity Retention ({fullChargeCapacityMwh >= designCapacityMwh * 0.8 ? 'Good Health' : 'Service Warning'})
+                              </span>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   {/* Recent Usage Section */}
@@ -2461,66 +2473,70 @@ ESTIMATED RUNTIME: ${Math.floor((fullChargeCapacityMwh / 8000))}h ${Math.round((
                       </span>
                     </div>
                     <p className="text-xs text-slate-500">Power states logged in real-time by the active WebCfg telemetry loop</p>
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
-                          <th className="text-left p-2.5 font-bold">START TIME</th>
-                          <th className="text-left p-2.5 font-bold">STATE</th>
-                          <th className="text-left p-2.5 font-bold">SOURCE</th>
-                          <th className="text-left p-2.5 font-bold">CAPACITY REMAINING</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {realtimeLogs.length > 0 ? (
-                          realtimeLogs.map((log, i) => (
-                            <tr key={i} className={i === 0 ? 'bg-emerald-50/40' : ''}>
-                              <td className="p-2.5 font-mono font-semibold text-slate-700">{log.time}</td>
-                              <td className={`p-2.5 font-bold ${log.state.includes('Charging') ? 'text-cyan-600' : 'text-emerald-600'}`}>
-                                {log.state}
-                              </td>
-                              <td className="p-2.5 font-medium">{log.source}</td>
-                              <td className="p-2.5 font-mono font-bold text-slate-900">
-                                {log.capacityPercent}% ({log.capacityMwh.toLocaleString()} mWh)
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td className="p-2.5 font-mono">{new Date().toLocaleTimeString()}</td>
-                            <td className="p-2.5 font-bold text-emerald-600">Active ({batteryState.charging ? 'Charging' : 'Discharging'})</td>
-                            <td className="p-2.5">{batteryState.charging ? 'AC Power' : 'Battery'}</td>
-                            <td className="p-2.5 font-mono font-bold">{batteryState.level}% ({Math.round((fullChargeCapacityMwh * batteryState.level) / 100).toLocaleString()} mWh)</td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
+                            <th className="text-left p-2.5 font-bold">START TIME</th>
+                            <th className="text-left p-2.5 font-bold">STATE</th>
+                            <th className="text-left p-2.5 font-bold">SOURCE</th>
+                            <th className="text-left p-2.5 font-bold">CAPACITY REMAINING</th>
                           </tr>
-                        )}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {realtimeLogs.length > 0 ? (
+                            realtimeLogs.map((log, i) => (
+                              <tr key={i} className={i === 0 ? 'bg-emerald-50/40' : ''}>
+                                <td className="p-2.5 font-mono font-semibold text-slate-700">{log.time}</td>
+                                <td className={`p-2.5 font-bold ${log.state.includes('Charging') ? 'text-cyan-600' : 'text-emerald-600'}`}>
+                                  {log.state}
+                                </td>
+                                <td className="p-2.5 font-medium">{log.source}</td>
+                                <td className="p-2.5 font-mono font-bold text-slate-900">
+                                  {log.capacityPercent}% ({log.capacityMwh.toLocaleString()} mWh)
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td className="p-2.5 font-mono">{new Date().toLocaleTimeString()}</td>
+                              <td className="p-2.5 font-bold text-emerald-600">Active ({batteryState.charging ? 'Charging' : 'Discharging'})</td>
+                              <td className="p-2.5">{batteryState.charging ? 'AC Power' : 'Battery'}</td>
+                              <td className="p-2.5 font-mono font-bold">{batteryState.level}% ({Math.round((fullChargeCapacityMwh * batteryState.level) / 100).toLocaleString()} mWh)</td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   {/* Battery Life Estimates Section */}
                   <div className="space-y-2">
                     <h2 className="text-xl font-normal text-[#0078d4] border-b border-slate-200 pb-1.5">Battery Life Estimates</h2>
                     <p className="text-xs text-slate-500">Battery run time estimates based on observed power drain</p>
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
-                          <th className="text-left p-2.5 font-bold">ESTIMATE BASIS</th>
-                          <th className="text-left p-2.5 font-bold">ACTIVE RUNTIME</th>
-                          <th className="text-left p-2.5 font-bold">CONNECTED STANDBY</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr>
-                          <td className="p-2.5 font-bold">AT FULL CHARGE</td>
-                          <td className="p-2.5 font-mono font-bold text-[#0078d4]">{Math.floor((fullChargeCapacityMwh / 8000))} hrs {Math.round(((fullChargeCapacityMwh % 8000) / 8000) * 60)} mins</td>
-                          <td className="p-2.5 font-mono">18 hrs 40 mins</td>
-                        </tr>
-                        <tr>
-                          <td className="p-2.5 font-bold">AT DESIGN CAPACITY</td>
-                          <td className="p-2.5 font-mono font-bold text-slate-600">{Math.floor((designCapacityMwh / 8000))} hrs {Math.round(((designCapacityMwh % 8000) / 8000) * 60)} mins</td>
-                          <td className="p-2.5 font-mono">20 hrs 15 mins</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[500px] text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b">
+                            <th className="text-left p-2.5 font-bold">ESTIMATE BASIS</th>
+                            <th className="text-left p-2.5 font-bold">ACTIVE RUNTIME</th>
+                            <th className="text-left p-2.5 font-bold">CONNECTED STANDBY</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          <tr>
+                            <td className="p-2.5 font-bold">AT FULL CHARGE</td>
+                            <td className="p-2.5 font-mono font-bold text-[#0078d4]">{Math.floor((fullChargeCapacityMwh / 8000))} hrs {Math.round(((fullChargeCapacityMwh % 8000) / 8000) * 60)} mins</td>
+                            <td className="p-2.5 font-mono">18 hrs 40 mins</td>
+                          </tr>
+                          <tr>
+                            <td className="p-2.5 font-bold">AT DESIGN CAPACITY</td>
+                            <td className="p-2.5 font-mono font-bold text-slate-600">{Math.floor((designCapacityMwh / 8000))} hrs {Math.round(((designCapacityMwh % 8000) / 8000) * 60)} mins</td>
+                            <td className="p-2.5 font-mono">20 hrs 15 mins</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   {/* Footer Source Note */}

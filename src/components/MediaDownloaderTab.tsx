@@ -358,7 +358,19 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
       params.set('directUrl', fmt.directUrl);
     }
 
-    const downloadHref = `/api/media/download?${params.toString()}`;
+    const downloadParams = new URLSearchParams({
+      url: result.sourceUrl,
+      title: cleanedTitle,
+      domain: accessDomain,
+      quality: fmt.quality,
+      ext: fmt.ext,
+      mode: fmt.type,
+      formatSpec: fmt.ytdlpFormatSpec || 'bestvideo+bestaudio/best'
+    });
+    if (fmt.directUrl) {
+      downloadParams.set('directUrl', fmt.directUrl);
+    }
+
     const safeTitle = cleanedTitle
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
       .replace(/\s+/g, ' ')
@@ -368,63 +380,91 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     const fileName = `${safeDomain} - ${safeTitle} [${fmt.quality}].${fmt.ext}`;
 
     try {
-      const resp = await fetch(downloadHref);
-      if (!resp.ok) {
-        let serverErr = `Download failed (HTTP ${resp.status})`;
-        try {
-          const errJson = await resp.json();
-          if (errJson?.error) serverErr = errJson.error;
-        } catch {
-          // ignore non-json error body
-        }
-        throw new Error(serverErr);
+      const prepResp = await fetch('/api/media/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'start',
+          url: result.sourceUrl,
+          directUrl: fmt.directUrl || '',
+          ext: fmt.ext,
+          mode: fmt.type
+        })
+      });
+
+      const prepData = (await prepResp.json().catch(() => ({}))) as {
+        status?: string;
+        progress?: number;
+        statusUrl?: string;
+        preparedUrl?: string;
+        error?: string;
+      };
+
+      if (!prepResp.ok) {
+        throw new Error(prepData.error || `Unable to prepare download (HTTP ${prepResp.status})`);
       }
 
-      const totalBytes = Number(resp.headers.get('content-length') || 0);
-      const contentType =
-        resp.headers.get('content-type') ||
-        (fmt.ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
+      let preparedUrl = prepData.preparedUrl || '';
+      let currentStatus = prepData.status || 'completed';
+      const statusUrl = prepData.statusUrl || '';
 
-      let blob: Blob;
-      if (resp.body) {
-        const reader = resp.body.getReader();
-        const chunks: Uint8Array[] = [];
-        let receivedBytes = 0;
+      if (currentStatus === 'pending' && statusUrl) {
+        for (let attempt = 0; attempt < 90; attempt++) {
+          const pct = Number(prepData.progress || 0);
+          if (attempt === 0 && pct > 0) {
+            setDownloadProgressText(`Preparing ${pct}%`);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1800));
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            chunks.push(value);
-            receivedBytes += value.byteLength;
-            if (totalBytes > 0) {
-              const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
-              setDownloadProgressText(`${pct}%`);
-            } else {
-              const mb = (receivedBytes / (1024 * 1024)).toFixed(1);
-              setDownloadProgressText(`${mb} MB`);
-            }
+          const pollResp = await fetch('/api/media/prepare', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'poll', statusUrl })
+          });
+          const pollData = (await pollResp.json().catch(() => ({}))) as {
+            status?: string;
+            progress?: number;
+            preparedUrl?: string;
+            downloadUrl?: string;
+            error?: string;
+          };
+
+          if (!pollResp.ok || pollData.status === 'failed') {
+            throw new Error(pollData.error || 'Video conversion failed on upstream server.');
+          }
+
+          const p = Math.round(Number(pollData.progress || 0));
+          setDownloadProgressText(p > 0 ? `Converting ${p}%` : 'Converting...');
+
+          if (pollData.status === 'completed') {
+            currentStatus = 'completed';
+            preparedUrl = pollData.preparedUrl || pollData.downloadUrl || preparedUrl;
+            break;
           }
         }
-        blob = new Blob(chunks as BlobPart[], { type: contentType });
-      } else {
-        blob = await resp.blob();
+
+        if (currentStatus === 'pending') {
+          throw new Error('Conversion took too long. Please try again in a moment.');
+        }
       }
 
-      if (blob.size === 0) {
-        throw new Error('Received empty media stream from server.');
+      if (preparedUrl) {
+        downloadParams.set('preparedUrl', preparedUrl);
       }
 
-      const blobUrl = URL.createObjectURL(blob);
+      setDownloadProgressText('Starting...');
+      const finalDownloadHref = `/api/media/download?${downloadParams.toString()}`;
+
       const anchor = document.createElement('a');
-      anchor.href = blobUrl;
+      anchor.href = finalDownloadHref;
       anchor.download = fileName;
+      anchor.rel = 'noopener noreferrer';
+      anchor.style.display = 'none';
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
 
-      onNotify(`Saved ${fileName}`);
+      onNotify(`Download started: ${fileName}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to download this format right now.';
       setErrorMsg(msg);
@@ -446,27 +486,27 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     <div className="space-y-6">
       {/* Main Hero Extractor Workspace */}
       <section
-        className={`rounded-3xl p-6 sm:p-8 border transition-all ${
+        className={`rounded-3xl p-4 sm:p-8 border transition-all ${
           isDark
             ? 'bg-zinc-900/75 border-zinc-800 shadow-[0_12px_40px_rgba(0,0,0,0.35)]'
             : 'bg-white border-slate-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.04)]'
         }`}
       >
-        <div className="max-w-3xl mx-auto space-y-6">
+        <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
           {/* Clean Header Copy */}
-          <div className="text-center space-y-2.5">
+          <div className="text-center space-y-2">
             <h1
-              className={`text-2xl sm:text-3xl font-extrabold tracking-tight text-balance ${
+              className={`text-xl sm:text-3xl font-extrabold tracking-tight text-balance ${
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             >
               High-Resolution Video & Audio Downloader
             </h1>
-            <p className={`text-sm leading-relaxed ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+            <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
               Save public videos in 4K, 1080p Full HD, No-Watermark MP4, or 320kbps MP3 directly from your browser.
             </p>
             <div
-              className={`flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium ${
+              className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium ${
                 isDark ? 'text-zinc-400' : 'text-slate-500'
               }`}
             >
@@ -483,7 +523,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
           {/* Interactive Platform Selector Tabs */}
           <div className="flex justify-center">
             <div
-              className={`inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-2xl border ${
+              className={`grid grid-cols-2 sm:inline-flex items-center justify-center gap-1 p-1 rounded-2xl border w-full sm:w-auto ${
                 isDark ? 'bg-zinc-950/70 border-zinc-800' : 'bg-slate-100 border-slate-200/80'
               }`}
             >
@@ -495,7 +535,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                     key={plat}
                     type="button"
                     onClick={() => setSelectedGuidePlatform(plat)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
                         ? isDark
                           ? 'bg-zinc-800 text-white shadow-sm'
@@ -653,7 +693,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
       {/* Populated Video & Quality Selector Card */}
       {!isInspecting && result && (
         <section
-          className={`rounded-3xl p-5 sm:p-7 border transition-all ${
+          className={`rounded-3xl p-4 sm:p-7 border transition-all ${
             isDark
               ? 'bg-zinc-900/75 border-zinc-800 shadow-[0_12px_40px_rgba(0,0,0,0.35)]'
               : 'bg-white border-slate-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.04)]'
@@ -735,9 +775,9 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
             <div className="lg:col-span-7 space-y-4">
 
               {/* Segmented Filter Tabs */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div
-                  className={`inline-flex items-center gap-1 p-1 rounded-xl border ${
+                  className={`flex items-center gap-1 p-1 rounded-xl border overflow-x-auto max-w-full scrollbar-none ${
                     isDark ? 'bg-zinc-950/70 border-zinc-800' : 'bg-slate-100 border-slate-200/80'
                   }`}
                 >
@@ -867,14 +907,14 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
                         {fmt.directUrl && (
                           <button
                             type="button"
                             onClick={() =>
                               handleCopyText(fmt.directUrl!, `copy-${fmt.id}`, `${fmt.quality} direct URL`)
                             }
-                            className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                            className={`p-2.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                               isDark
                                 ? 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-300'
                                 : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
@@ -894,7 +934,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                           type="button"
                           disabled={Boolean(downloadingId)}
                           onClick={() => void handleDownloadFormat(fmt)}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 ${
+                          className={`flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 ${
                             fmt.type === 'audio'
                               ? 'bg-emerald-600 hover:bg-emerald-500'
                               : isTopHd

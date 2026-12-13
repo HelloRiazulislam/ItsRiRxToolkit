@@ -39,6 +39,10 @@
       "destination": "/api/media-inspect.js"
     },
     {
+      "source": "/api/media/prepare",
+      "destination": "/api/media-prepare.js"
+    },
+    {
       "source": "/api/media/thumb",
       "destination": "/api/media-thumb.js"
     },

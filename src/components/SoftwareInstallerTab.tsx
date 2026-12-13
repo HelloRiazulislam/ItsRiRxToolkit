@@ -198,18 +198,18 @@ export const SoftwareInstallerTab: React.FC<SoftwareInstallerTabProps> = ({
       {/* Floating Action Banner When Apps are Selected - matching user reference image */}
       {selectedApps.length > 0 && (
         <div
-          className={`sticky top-20 z-20 rounded-2xl p-6 transition-all duration-200 border shadow-xl backdrop-blur-xl ${
+          className={`md:sticky md:top-20 z-20 rounded-2xl p-4 sm:p-6 transition-all duration-200 border shadow-xl backdrop-blur-xl ${
             isDark
               ? 'bg-zinc-900/95 border-purple-500/40 text-zinc-100'
               : 'bg-white/95 border-purple-300 text-slate-900'
           }`}
         >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
             <div className="space-y-1">
-              <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+              <h3 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight">
                 Your apps are ready
               </h3>
-              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
+              <p className={`text-xs sm:text-sm ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
                 Make sure you have Windows Package Manager installed :) ({selectedApps.length} apps selected)
               </p>
             </div>
@@ -453,7 +453,7 @@ export const SoftwareInstallerTab: React.FC<SoftwareInstallerTabProps> = ({
                     <Clock className="w-3 h-3 text-slate-400" />
                     <span>Last updated recently</span>
                   </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={(e) => handleCopySingleApp(app, e)}
                       className="p-1 hover:text-purple-600 transition-colors cursor-pointer"

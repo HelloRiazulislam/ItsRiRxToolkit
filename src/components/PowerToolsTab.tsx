@@ -648,10 +648,10 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-slate-200/50 dark:bg-zinc-900/50 border border-slate-300/40 dark:border-white/10 backdrop-blur-xl">
+      <div className="flex flex-nowrap overflow-x-auto md:flex-wrap gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-200/50 dark:bg-zinc-900/50 border border-slate-300/40 dark:border-white/10 backdrop-blur-xl scrollbar-none">
         <button
           onClick={() => setActiveFilter('all')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'all'
               ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/25'
               : isDark
@@ -665,7 +665,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('temp_cleaner')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'temp_cleaner'
               ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
               : isDark
@@ -679,7 +679,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('printer_fix')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'printer_fix'
               ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
               : isDark
@@ -693,7 +693,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('sfc_dism')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'sfc_dism'
               ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/25'
               : isDark
@@ -707,7 +707,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('winget_store')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'winget_store'
               ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
               : isDark
@@ -721,7 +721,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('dll_runtimes')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'dll_runtimes'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25'
               : isDark
@@ -735,7 +735,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('network_reset')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'network_reset'
               ? 'bg-amber-600 text-white shadow-md shadow-amber-600/25'
               : isDark
@@ -749,7 +749,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('c_drive_space')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'c_drive_space'
               ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
               : isDark
@@ -763,7 +763,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('shared_printer_fix')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'shared_printer_fix'
               ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
               : isDark
@@ -777,7 +777,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('wifi_bt_missing')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'wifi_bt_missing'
               ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/25'
               : isDark
@@ -791,7 +791,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('audio_mic_fix')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'audio_mic_fix'
               ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
               : isDark
@@ -805,7 +805,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('ram_disk_lag_fix')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'ram_disk_lag_fix'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25'
               : isDark
@@ -819,7 +819,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('windows_update_fix')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'windows_update_fix'
               ? 'bg-amber-600 text-white shadow-md shadow-amber-600/25'
               : isDark
@@ -833,7 +833,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
         <button
           onClick={() => setActiveFilter('saved_wifi_passwords')}
-          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeFilter === 'saved_wifi_passwords'
               ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
               : isDark
@@ -882,10 +882,10 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0 w-full sm:w-auto">
                   <button
                     onClick={() => handleDownload(mod.filename, mod.generator, mod.downloadLabel)}
-                    className={`px-5 py-3.5 rounded-2xl text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95 cursor-pointer ${colors.btn}`}
+                    className={`flex-1 sm:flex-initial justify-center px-4 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95 cursor-pointer ${colors.btn}`}
                   >
                     <Download className="w-4 h-4" />
                     <span>Download {mod.filename}</span>
@@ -893,7 +893,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
 
                   <button
                     onClick={() => setPreviewKey(isPreviewOpen ? null : mod.id)}
-                    className={`px-3.5 py-3.5 rounded-2xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`px-3.5 py-3 sm:py-3.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isDark
                         ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
@@ -901,7 +901,7 @@ export const PowerToolsTab: React.FC<PowerToolsTabProps> = ({ onNotify, isDark =
                     title="View .bat source code"
                   >
                     <FileCode className={`w-4 h-4 ${colors.text}`} />
-                    <span>{isPreviewOpen ? 'Hide .bat' : 'View .bat'}</span>
+                    <span>{isPreviewOpen ? 'Hide' : 'View .bat'}</span>
                   </button>
                 </div>
               </div>

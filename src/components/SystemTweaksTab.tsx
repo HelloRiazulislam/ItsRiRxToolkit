@@ -254,14 +254,14 @@ export const SystemTweaksTab: React.FC<SystemTweaksTabProps> = ({
     <div className="space-y-6 relative z-10">
       {/* Glassmorphic Header Banner */}
       <div
-        className={`rounded-3xl p-6 md:p-8 backdrop-blur-2xl transition-all duration-300 relative overflow-hidden ${
+        className={`rounded-3xl p-4 sm:p-6 md:p-8 backdrop-blur-2xl transition-all duration-300 relative overflow-hidden ${
           isDark
             ? 'bg-zinc-900/60 border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.3)]'
             : 'bg-white/70 border border-white/90 shadow-[0_10px_40px_rgba(0,0,0,0.03)]'
         }`}
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 relative z-10">
+          <div className="space-y-1.5 sm:space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold">
               <span className={`flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
                 <Zap className="w-3.5 h-3.5" /> Web System Optimizer
@@ -272,17 +272,17 @@ export const SystemTweaksTab: React.FC<SystemTweaksTabProps> = ({
               </span>
             </div>
 
-            <h2 className={`text-2xl md:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <h2 className={`text-xl sm:text-2xl md:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               Windows Performance & Repair Suite
             </h2>
 
-            <p className={`text-sm max-w-2xl leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
+            <p className={`text-xs sm:text-sm max-w-2xl leading-relaxed ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
               Debloat Windows 10 & 11, reduce gaming ping, unlock maximum CPU frequency, repair corrupted system files, and purge gigabytes of SSD temporary caches with native automated scripts.
             </p>
           </div>
 
           {/* Action Buttons: Select Recommended, Clear Selection */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={selectRecommended}
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold text-xs flex items-center gap-2 shadow-md shadow-emerald-500/25 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
@@ -306,7 +306,7 @@ export const SystemTweaksTab: React.FC<SystemTweaksTabProps> = ({
         </div>
 
         {/* Quick Utility Tools Strip: Rollback, Key Extractor, Driver Backup */}
-        <div className={`mt-6 pt-5 border-t flex flex-wrap items-center justify-between gap-3 text-xs ${isDark ? 'border-white/10' : 'border-slate-200/80'}`}>
+        <div className={`mt-5 sm:mt-6 pt-4 sm:pt-5 border-t flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 text-xs ${isDark ? 'border-white/10' : 'border-slate-200/80'}`}>
           <span className={`font-medium flex items-center gap-1.5 ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
             <Sparkles className="w-3.5 h-3.5 text-emerald-500" /> Standalone Utilities:
           </span>
@@ -352,7 +352,7 @@ export const SystemTweaksTab: React.FC<SystemTweaksTabProps> = ({
 
       {/* Floating Toolbar when tweaks are selected */}
       {selectedTweaks.length > 0 && (
-        <div className="sticky top-20 z-20 bg-slate-900/85 dark:bg-zinc-900/85 border border-white/20 dark:border-white/15 backdrop-blur-2xl rounded-2xl p-4 shadow-[0_20px_60px_rgba(0,0,0,0.3)] flex flex-col sm:flex-row items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="md:sticky md:top-20 z-20 bg-slate-900/85 dark:bg-zinc-900/85 border border-white/20 dark:border-white/15 backdrop-blur-2xl rounded-2xl p-3.5 sm:p-4 shadow-[0_20px_60px_rgba(0,0,0,0.3)] flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-400 to-teal-500 text-slate-950 flex items-center justify-center font-black text-lg shadow-lg shadow-emerald-500/25">
               {selectedTweaks.length}

@@ -193,10 +193,11 @@ export default function App() {
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
 
     showToast(`Downloaded ${label}!`);
   };
@@ -460,7 +461,7 @@ exit`;
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-500 text-slate-950 px-4 py-3 rounded-2xl font-bold shadow-2xl flex items-center gap-2 border border-emerald-400/80 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-50 bg-emerald-500 text-slate-950 px-4 py-3 rounded-2xl font-bold shadow-2xl flex items-center gap-2 border border-emerald-400/80 animate-in fade-in slide-in-from-bottom-3 duration-200">
           <Check className="w-5 h-5 stroke-[2.5]" />
           <span>{toastMessage}</span>
         </div>
@@ -470,23 +471,23 @@ exit`;
       <header
         className={`border-b sticky top-0 z-30 transition-all duration-300 backdrop-blur-2xl ${
           isDark
-            ? 'border-white/10 bg-[#090b10]/75 shadow-lg shadow-black/20'
-            : 'border-white/80 bg-white/70 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
+            ? 'border-white/10 bg-[#090b10]/80 shadow-lg shadow-black/20'
+            : 'border-white/80 bg-white/75 shadow-[0_4px_30px_rgba(0,0,0,0.03)]'
         }`}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20">
-              <Terminal className="w-5 h-5" />
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 shrink-0">
+              <Terminal className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className={`font-bold tracking-tight text-base ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  ItsRiRx Windows Tool Kit
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className={`font-bold tracking-tight text-sm sm:text-base truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  ItsRiRx Tool Kit
                 </span>
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                  className={`hidden xs:inline-flex text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-full font-medium shrink-0 ${
                     isDark
                       ? 'bg-white/10 text-cyan-400 border border-white/10'
                       : 'bg-cyan-50 text-cyan-700 border border-cyan-200/60'
@@ -495,17 +496,18 @@ exit`;
                   v1.2.0
                 </span>
               </div>
-              <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+              <p className={`hidden sm:block text-xs truncate ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
                 Web Application & Remote Suite
               </p>
             </div>
           </div>
 
-          {/* Right Header Navigation + Theme Toggle */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* Segmented Navigation Control with Dedicated Module Page Links */}
+          {/* Right Header Navigation (Desktop Only) + Theme Toggle */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Desktop Navigation Control - Hidden on Mobile */}
             <nav
-              className={`flex items-center gap-1 p-1 rounded-2xl border transition-all backdrop-blur-xl overflow-x-auto ${
+              aria-label="Desktop Navigation"
+              className={`hidden md:flex items-center gap-1 p-1 rounded-2xl border transition-all backdrop-blur-xl ${
                 isDark
                   ? 'bg-zinc-900/60 border-white/10'
                   : 'bg-slate-200/60 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.02)]'
@@ -628,7 +630,7 @@ exit`;
             {/* Light / Dark Mode Toggle Button */}
             <button
               onClick={toggleTheme}
-              className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-center backdrop-blur-xl shrink-0 ${
+              className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex items-center justify-center backdrop-blur-xl shrink-0 min-h-[40px] min-w-[40px] ${
                 isDark
                   ? 'bg-zinc-900/60 border-white/10 text-amber-400 hover:bg-zinc-800 hover:border-white/20 shadow-md shadow-black/20'
                   : 'bg-white/80 border-white/90 text-amber-600 hover:bg-white hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)] shadow-sm'
@@ -643,7 +645,7 @@ exit`;
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 relative z-10">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6 relative z-10 pb-20 md:pb-8">
         {/* Instant Remote PowerShell Endpoint Hero Strip - Hidden in Install, Tester, Downloader & Fix Center modes */}
         {activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'tools' && activeTab !== 'downloader' && (
           <section
@@ -697,11 +699,11 @@ exit`;
                 </div>
 
                 {/* 1-Click Launchers */}
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0 w-full sm:w-auto">
                   {/* Desktop launcher (.bat) */}
                   <button
                     onClick={() => handleDownloadFile('ItsRiRx-ToolKit.bat', batLauncherCode, 'Desktop Launcher (.bat)')}
-                    className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-sm hover:shadow-purple-500/25 transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+                    className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs shadow-sm hover:shadow-purple-500/25 transition-all active:scale-95 cursor-pointer flex items-center gap-2"
                     title="Download 1-Click Batch Desktop Launcher"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -711,7 +713,7 @@ exit`;
                   {/* Setup 'rirx' Command (.bat) */}
                   <button
                     onClick={() => handleDownloadFile('Setup-rirx-Command.bat', setupRirxCode, "Setup 'rirx' Command (.bat)")}
-                    className={`px-4 py-2.5 rounded-xl font-semibold text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
+                    className={`flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl font-semibold text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
                       isDark
                         ? 'bg-zinc-800/90 hover:bg-zinc-700/90 text-emerald-400 border-emerald-500/30 hover:border-emerald-500/50'
                         : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
@@ -732,7 +734,7 @@ exit`;
                     : 'bg-slate-50 border-slate-200/90 text-slate-800 shadow-inner'
                 }`}
               >
-                <div className="flex items-center gap-2.5 px-2 flex-1 min-w-0">
+                <div className="flex items-center gap-2 px-1 sm:px-2 flex-1 min-w-0">
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
                       isDark
@@ -742,18 +744,18 @@ exit`;
                   >
                     <Terminal className="w-3.5 h-3.5" />
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono text-xs sm:text-[13px] truncate select-all">
+                  <div className="flex items-center gap-1.5 font-mono text-[11px] sm:text-[13px] truncate select-all min-w-0">
                     <span className="text-purple-600 dark:text-purple-400 font-bold shrink-0">irm</span>
                     <span className="font-semibold text-slate-700 dark:text-zinc-200 truncate">{endpointUrl}</span>
                     <span className="text-purple-600 dark:text-purple-400 font-bold shrink-0">| iex</span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   {/* Copy PowerShell Command Button */}
                   <button
                     onClick={() => handleCopy(psCommand, 'PowerShell command')}
-                    className={`px-3.5 py-1.5 rounded-xl font-medium text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
+                    className={`flex-1 sm:flex-initial justify-center px-3.5 py-1.5 rounded-xl font-medium text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
                       isDark
                         ? 'bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
                         : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-sm'
@@ -771,7 +773,7 @@ exit`;
                   {/* Copy CMD Command Button */}
                   <button
                     onClick={() => handleCopy(cmdCommand, 'CMD command')}
-                    className={`px-3.5 py-1.5 rounded-xl font-medium text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
+                    className={`flex-1 sm:flex-initial justify-center px-3.5 py-1.5 rounded-xl font-medium text-xs border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
                       isDark
                         ? 'bg-purple-950/40 hover:bg-purple-900/60 text-purple-300 border-purple-800/60'
                         : 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200 shadow-sm'
@@ -864,7 +866,7 @@ exit`;
 
         {/* Combined Setup Floating Bar if items are selected and not already in install, tester, or downloader screen */}
         {totalSelectedCount > 0 && activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'downloader' && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/90 dark:bg-zinc-900/90 border border-purple-500/80 text-white px-5 py-3 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] flex flex-wrap items-center gap-3 backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5 duration-200">
+          <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-auto max-w-xl bg-slate-900/95 dark:bg-zinc-900/95 border border-purple-500/80 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3 backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5 duration-200">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-400 animate-ping" />
               <span className="text-xs font-bold text-purple-200">
@@ -875,14 +877,14 @@ exit`;
             <div className="flex items-center gap-2">
               <button
                 onClick={() => navigateToTab('install')}
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-95"
+                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-95"
               >
-                Go to Install ({totalSelectedCount}) <ArrowRight className="w-3.5 h-3.5" />
+                Install ({totalSelectedCount}) <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
               <button
                 onClick={handleDownloadCombinedSetup}
-                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/10 backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/10 backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
                 title="Direct 1-Click .bat download"
               >
                 <Download className="w-3.5 h-3.5" /> .bat
@@ -890,10 +892,10 @@ exit`;
 
               <button
                 onClick={handleShareConfig}
-                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/10 backdrop-blur-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/10 backdrop-blur-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                 title="Copy shareable configuration link"
               >
-                <Share2 className="w-3.5 h-3.5 text-purple-300" /> Share
+                <Share2 className="w-3.5 h-3.5 text-purple-300" />
               </button>
 
               <button
@@ -909,7 +911,7 @@ exit`;
 
         {/* Security & Architecture Note */}
         <section
-          className={`rounded-3xl p-6 transition-all duration-300 backdrop-blur-2xl ${
+          className={`rounded-3xl p-5 sm:p-6 transition-all duration-300 backdrop-blur-2xl ${
             isDark ? 'bg-zinc-900/30 border border-white/10' : 'bg-white/60 border border-white/90 shadow-[0_8px_30px_rgba(0,0,0,0.02)]'
           }`}
         >
@@ -929,7 +931,7 @@ exit`;
 
       {/* Footer */}
       <footer
-        className={`border-t py-6 text-xs transition-colors backdrop-blur-xl ${
+        className={`border-t py-6 pb-24 md:py-6 text-xs transition-colors backdrop-blur-xl ${
           isDark ? 'border-white/10 bg-[#090b10]/80 text-zinc-500' : 'border-slate-200/80 bg-white/70 text-slate-500'
         }`}
       >
@@ -950,6 +952,147 @@ exit`;
           <div>https://itsrirx-toolkit.vercel.app</div>
         </div>
       </footer>
+
+      {/* Mobile-Only Fixed Bottom Navigation Bar (md:hidden) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className={`md:hidden fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-2xl transition-colors pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 px-2 ${
+          isDark
+            ? 'bg-[#090b10]/95 border-zinc-800 shadow-[0_-8px_25px_rgba(0,0,0,0.5)]'
+            : 'bg-white/95 border-slate-200/90 shadow-[0_-8px_25px_rgba(0,0,0,0.06)]'
+        }`}
+      >
+        <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto items-center">
+          {/* 1. Software Store */}
+          <a
+            href={MODULE_PATH_MAP.apps}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToTab('apps');
+            }}
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
+              activeTab === 'apps'
+                ? isDark
+                  ? 'text-purple-400 bg-purple-950/40 font-bold'
+                  : 'text-purple-700 bg-purple-50 font-bold'
+                : isDark
+                ? 'text-zinc-400 hover:text-zinc-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <div className="relative">
+              <Boxes className="w-5 h-5" />
+              {selectedApps.length > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {selectedApps.length}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
+              Store
+            </span>
+          </a>
+
+          {/* 2. System Tweaks */}
+          <a
+            href={MODULE_PATH_MAP.tweaks}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToTab('tweaks');
+            }}
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
+              activeTab === 'tweaks'
+                ? isDark
+                  ? 'text-emerald-400 bg-emerald-950/40 font-bold'
+                  : 'text-emerald-700 bg-emerald-50 font-bold'
+                : isDark
+                ? 'text-zinc-400 hover:text-zinc-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <div className="relative">
+              <Zap className="w-5 h-5" />
+              {selectedTweaks.length > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {selectedTweaks.length}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
+              Tweaks
+            </span>
+          </a>
+
+          {/* 3. Fix Center */}
+          <a
+            href={MODULE_PATH_MAP.tools}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToTab('tools');
+            }}
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
+              activeTab === 'tools'
+                ? isDark
+                  ? 'text-cyan-400 bg-cyan-950/40 font-bold'
+                  : 'text-cyan-700 bg-cyan-50 font-bold'
+                : isDark
+                ? 'text-zinc-400 hover:text-zinc-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Wrench className="w-5 h-5" />
+            <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
+              Fixes
+            </span>
+          </a>
+
+          {/* 4. Tester Lab */}
+          <a
+            href={MODULE_PATH_MAP.tester}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToTab('tester');
+            }}
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
+              activeTab === 'tester'
+                ? isDark
+                  ? 'text-teal-400 bg-teal-950/40 font-bold'
+                  : 'text-teal-700 bg-teal-50 font-bold'
+                : isDark
+                ? 'text-zinc-400 hover:text-zinc-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Keyboard className="w-5 h-5" />
+            <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
+              Tester
+            </span>
+          </a>
+
+          {/* 5. Downloader */}
+          <a
+            href={MODULE_PATH_MAP.downloader}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToTab('downloader');
+            }}
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
+              activeTab === 'downloader'
+                ? isDark
+                  ? 'text-sky-400 bg-sky-950/40 font-bold'
+                  : 'text-sky-700 bg-sky-50 font-bold'
+                : isDark
+                ? 'text-zinc-400 hover:text-zinc-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Video className="w-5 h-5" />
+            <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
+              Media
+            </span>
+          </a>
+        </div>
+      </nav>
     </div>
   );
 }

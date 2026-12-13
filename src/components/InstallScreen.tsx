@@ -219,29 +219,29 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
   if (totalCount === 0) {
     return (
       <div
-        className={`rounded-3xl p-10 text-center border transition-all ${
+        className={`rounded-3xl p-6 sm:p-10 text-center border transition-all ${
           isDark
             ? 'bg-zinc-900/60 border-zinc-800 text-zinc-300'
             : 'bg-white border-slate-200/90 text-slate-700 shadow-sm'
         }`}
       >
-        <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mx-auto mb-4">
-          <Package className="w-8 h-8" />
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mx-auto mb-4">
+          <Package className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="text-2xl font-bold tracking-tight mb-2">No Applications Selected</h2>
-        <p className={`text-sm max-w-md mx-auto mb-6 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight mb-2">No Applications Selected</h2>
+        <p className={`text-xs sm:text-sm max-w-md mx-auto mb-6 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
           Select the software applications and system performance tweaks you want to install on your PC, then come back here to generate your customized installer.
         </p>
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
           <button
             onClick={onNavigateToApps}
-            className="px-6 py-2.5 rounded-full bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+            className="w-full sm:w-auto justify-center px-6 py-2.5 rounded-full bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2"
           >
             <Plus className="w-4 h-4" /> Browse Software Store
           </button>
           <button
             onClick={onNavigateToTweaks}
-            className={`px-5 py-2.5 rounded-full font-semibold text-sm border transition-all active:scale-95 cursor-pointer ${
+            className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-full font-semibold text-sm border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
               isDark
                 ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -258,18 +258,18 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
     <div className="space-y-8 relative z-10 animate-in fade-in duration-150">
       {/* Top Hero Section matching user reference image */}
       <div
-        className={`rounded-3xl p-6 md:p-8 transition-all border ${
+        className={`rounded-3xl p-4 sm:p-6 md:p-8 transition-all border ${
           isDark
             ? 'bg-zinc-900/70 border-zinc-800 shadow-xl'
             : 'bg-white border-slate-200/90 shadow-sm'
         }`}
       >
         {/* Title & Subtitle */}
-        <div className="space-y-2 mb-6">
-          <h1 className={`text-3xl md:text-4xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+        <div className="space-y-1.5 sm:space-y-2 mb-5 sm:mb-6">
+          <h1 className={`text-2xl sm:text-3xl md:text-4xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
             Your apps are ready
           </h1>
-          <p className={`text-base font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+          <p className={`text-sm sm:text-base font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
             Make sure you have Windows Package Manager installed :)
           </p>
         </div>

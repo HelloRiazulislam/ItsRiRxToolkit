@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   inspectMediaUrl,
+  prepareMediaDownload,
   proxyThumbnail,
   streamMediaDownload,
 } from './server/mediaDownloader';
@@ -346,6 +347,10 @@ app.post('/api/media/inspect', async (req, res) => {
     const message = err instanceof Error ? err.message : 'Unable to analyze this video URL.';
     return res.status(422).json({ error: message });
   }
+});
+
+app.post('/api/media/prepare', (req, res) => {
+  void prepareMediaDownload(req, res);
 });
 
 app.get('/api/media/thumb', (req, res) => {

@@ -58,6 +58,17 @@ export async function ensureYtDlp(): Promise<string | null> {
 
   for (const c of candidates) {
     if (fs.existsSync(c)) {
+      if (process.platform !== 'win32') {
+        try {
+          fs.accessSync(c, fs.constants.X_OK);
+        } catch {
+          try {
+            fs.chmodSync(c, 0o755);
+          } catch {
+            continue;
+          }
+        }
+      }
       resolvedYtDlpPath = c;
       return c;
     }
@@ -1026,6 +1037,116 @@ async function tryInstagramHtmlInspect(url: string): Promise<MediaInspectResult 
   return null;
 }
 
+async function tryCliptoUniversalInspect(
+  url: string,
+  expectedPlatform: MediaPlatform
+): Promise<MediaInspectResult | null> {
+  try {
+    const resp = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Referer: 'https://www.clipto.com/',
+      },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) return null;
+    const d = (await resp.json()) as {
+      success?: boolean;
+      title?: string;
+      author?: string;
+      unique_id?: string;
+      duration?: number;
+      thumbnail?: string;
+      medias?: Array<{
+        url?: string;
+        quality?: string;
+        extension?: string;
+        type?: string;
+        height?: number;
+        width?: number;
+        fps?: number;
+        contentLength?: number | string;
+        is_audio?: boolean;
+      }>;
+    };
+    if (!d?.success || !Array.isArray(d.medias) || d.medias.length === 0) return null;
+
+    const formats: MediaFormatOption[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < d.medias.length; i++) {
+      const m = d.medias[i];
+      if (!m?.url || !String(m.url).startsWith('http')) continue;
+      const extLower = String(m.extension || 'mp4').toLowerCase();
+      const qLower = String(m.quality || '').toLowerCase();
+      const isAudio =
+        m.type === 'audio' || m.is_audio || extLower === 'mp3' || qLower.includes('audio');
+      const ext: 'mp4' | 'mp3' = isAudio ? 'mp3' : 'mp4';
+      const quality = isAudio
+        ? '320kbps'
+        : m.height && m.height >= 1080
+        ? '1080p'
+        : m.height && m.height >= 720
+        ? '720p'
+        : qLower.includes('hd')
+        ? '1080p'
+        : qLower.includes('sd')
+        ? '360p'
+        : m.quality || 'HD';
+      const dedupeKey = `${ext}-${quality}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const bytes = m.contentLength ? Number(m.contentLength) : null;
+      formats.push({
+        id: `clipto-${ext}-${i}`,
+        label: isAudio
+          ? 'Original Audio Track (MP3)'
+          : qLower.includes('no_watermark')
+          ? `${quality} Video · No Watermark`
+          : `${quality} Video (${ext.toUpperCase()})`,
+        quality,
+        ext,
+        type: isAudio ? 'audio' : 'video',
+        height: isAudio ? 0 : m.height || (quality === '1080p' ? 1080 : quality === '720p' ? 720 : 480),
+        fps: isAudio ? null : m.fps || 30,
+        codec: isAudio ? 'MP3' : 'H.264 + AAC',
+        sizeBytes: bytes && Number.isFinite(bytes) ? bytes : null,
+        sizeLabel: formatBytes(bytes),
+        badge: isAudio
+          ? 'Audio'
+          : qLower.includes('hd')
+          ? 'Best HD'
+          : 'Standard',
+        directUrl: m.url,
+      });
+    }
+
+    if (formats.length === 0) return null;
+
+    const author =
+      d.author || (d.unique_id ? `@${d.unique_id}` : `${expectedPlatform.toUpperCase()} Creator`);
+    const durationSeconds = Math.round(Number(d.duration || 0));
+
+    return {
+      platform: expectedPlatform,
+      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author),
+      author,
+      durationSeconds,
+      durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
+      thumbnail: makeThumbProxyUrl(d.thumbnail || ''),
+      sourceUrl: url,
+      extractor: 'clipto-direct',
+      formats,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function tryYouTubeDirectInspect(url: string): Promise<MediaInspectResult | null> {
   let title = '';
   let author = 'YouTube Channel';
@@ -1236,16 +1357,22 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
   if (platform === 'tiktok') {
     const tt = await tryTikWmInspect(url);
     if (tt) return tt;
+    const ttClipto = await tryCliptoUniversalInspect(url, 'tiktok');
+    if (ttClipto) return ttClipto;
   }
 
   if (platform === 'facebook') {
     const fb = await tryFacebookHtmlInspect(url);
     if (fb) return fb;
+    const fbClipto = await tryCliptoUniversalInspect(url, 'facebook');
+    if (fbClipto) return fbClipto;
   }
 
   if (platform === 'instagram') {
     const ig = await tryInstagramHtmlInspect(url);
     if (ig) return ig;
+    const igClipto = await tryCliptoUniversalInspect(url, 'instagram');
+    if (igClipto) return igClipto;
   }
 
   if (platform === 'youtube') {
@@ -1333,64 +1460,207 @@ export async function proxyThumbnail(req: Request, res: Response): Promise<void>
   }
 }
 
-async function resolveNoTubeDownloadStream(
-  videoUrl: string,
-  formatCode: string
-): Promise<string | null> {
+const DEFAULT_TUBEAPI_KEY = '66d0abdc85f3b52ac9df11d95ebce90a';
+const DEFAULT_TUBEAPI_W1 = 'https://royal-forest-deb8.holy-breeze-fec5.workers.dev';
+const DEFAULT_TUBEAPI_W2 = 'https://hidden-sun-3c87.holy-breeze-fec5.workers.dev';
+
+let cachedTubeApiConfig: {
+  apiKey: string;
+  w1: string;
+  w2: string;
+  expiresAt: number;
+} | null = null;
+
+function extractYouTubeVideoId(rawUrl: string): string | null {
+  const m = rawUrl.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|live\/|shorts\/|v\/)|[?&]v=)([\w-]{11})/
+  );
+  return m ? m[1] : null;
+}
+
+async function getTubeApiConfig(): Promise<{ apiKey: string; w1: string; w2: string }> {
+  if (cachedTubeApiConfig && Date.now() < cachedTubeApiConfig.expiresAt) {
+    return cachedTubeApiConfig;
+  }
+  let apiKey = DEFAULT_TUBEAPI_KEY;
+  let w1 = DEFAULT_TUBEAPI_W1;
+  let w2 = DEFAULT_TUBEAPI_W2;
   try {
-    const r1 = await fetch('https://s65.notube.net/recover_weight.php', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': FIREFOX_UA,
-        Referer: 'https://notube.net/',
-      },
-      body: new URLSearchParams({
-        url: videoUrl,
-        format: formatCode,
-        lang: 'en',
-        subscribed: 'false',
-      }).toString(),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!r1.ok) return null;
-    const d1 = (await r1.json()) as { token?: string; name_mp4?: string };
-    if (!d1?.token) return null;
+    const html = await fetch('https://tubeapi.org/', {
+      headers: { 'User-Agent': FIREFOX_UA },
+      signal: AbortSignal.timeout(5000),
+    }).then((r) => (r.ok ? r.text() : ''));
+    const keyMatch = html.match(/var\s+apiKey\s*=\s*['"]([a-f0-9]{16,64})['"]/i);
+    if (keyMatch) apiKey = keyMatch[1];
 
-    const r2 = await fetch('https://s65.notube.net/recover_file.php?lang=en', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': FIREFOX_UA,
-        Referer: 'https://notube.net/',
-      },
-      body: new URLSearchParams({
-        url: videoUrl,
-        format: formatCode,
-        name_mp4: d1.name_mp4 || '',
-        lang: 'en',
-        token: d1.token,
-        subscribed: 'false',
-        playlist: 'false',
-        adblock: 'false',
-      }).toString(),
-      signal: AbortSignal.timeout(35000),
-    });
-    if (!r2.ok) return null;
+    const jsPathMatch = html.match(/src=["'](\/js\/[^"']*tubeapi\.js[^"']*)["']/i);
+    if (jsPathMatch) {
+      const js = await fetch(`https://tubeapi.org${jsPathMatch[1]}`, {
+        headers: { 'User-Agent': FIREFOX_UA, Referer: 'https://tubeapi.org/' },
+        signal: AbortSignal.timeout(5000),
+      }).then((r) => (r.ok ? r.text() : ''));
+      const b64Matches = [...js.matchAll(/atob\(["']([A-Za-z0-9+/=]{24,})["']\)/g)].map((m) =>
+        Buffer.from(m[1], 'base64').toString('utf8')
+      );
+      const workers = [...new Set(b64Matches.filter((u) => u.startsWith('https://')))];
+      const foundW1 = workers.find((u) => u.includes('royal-forest')) || workers.find((u) => !u.includes('hidden-sun')) || DEFAULT_TUBEAPI_W1;
+      const foundW2 = workers.find((u) => u.includes('hidden-sun')) || workers[0] || DEFAULT_TUBEAPI_W2;
+      w1 = foundW1;
+      w2 = foundW2;
+    }
+  } catch {
+    // use defaults
+  }
+  cachedTubeApiConfig = { apiKey, w1, w2, expiresAt: Date.now() + 30 * 60 * 1000 };
+  return cachedTubeApiConfig;
+}
 
-    const dlPage = await fetch(`https://notube.net/en/download?token=${encodeURIComponent(d1.token)}`, {
-      headers: { 'User-Agent': FIREFOX_UA, Referer: 'https://notube.net/' },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!dlPage.ok) return null;
-    const html = await dlPage.text();
-    const dlMatch = html.match(/https?:\/\/s\d+\.notube\.net\/download\.php\?token=[^"'\s<>]+/i);
-    if (!dlMatch) return null;
-
-    return dlMatch[0].replace(/&amp;/g, '&');
+async function tryFastTubeApiMp3Url(vid: string): Promise<string | null> {
+  try {
+    const cfg = await getTubeApiConfig();
+    const resp = await fetch(
+      `${cfg.w2}/?e=i&v=${encodeURIComponent(vid)}&api_key=${encodeURIComponent(cfg.apiKey)}&_=${Date.now()}`,
+      {
+        headers: {
+          'User-Agent': FIREFOX_UA,
+          Origin: 'https://tubeapi.org',
+          Referer: 'https://tubeapi.org/',
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as { status?: string; link?: string };
+    if (data?.link && data.link.startsWith('http')) {
+      return data.link;
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+async function startTubeApiConversion(
+  videoUrl: string,
+  format: 'mp4' | 'mp3'
+): Promise<{
+  status: 'pending' | 'completed';
+  statusUrl?: string;
+  downloadUrl?: string;
+  title?: string;
+} | null> {
+  const vid = extractYouTubeVideoId(videoUrl);
+  if (!vid) return null;
+
+  if (format === 'mp3') {
+    const fastMp3 = await tryFastTubeApiMp3Url(vid);
+    if (fastMp3) {
+      return { status: 'completed', downloadUrl: fastMp3 };
+    }
+  }
+
+  try {
+    const cfg = await getTubeApiConfig();
+    const resp = await fetch(
+      `${cfg.w1}/?v=${encodeURIComponent(vid)}&f=${format}&e=i&api_key=${encodeURIComponent(cfg.apiKey)}&_=${Date.now()}`,
+      {
+        headers: {
+          'User-Agent': FIREFOX_UA,
+          Origin: 'https://tubeapi.org',
+          Referer: 'https://tubeapi.org/',
+        },
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    if (!resp.ok) return null;
+    const d = (await resp.json()) as {
+      statusUrl?: string;
+      downloadUrl?: string;
+      title?: string;
+    };
+    if (d?.downloadUrl && d.downloadUrl.startsWith('http')) {
+      return { status: 'completed', downloadUrl: d.downloadUrl, title: d.title };
+    }
+    if (d?.statusUrl && d.statusUrl.startsWith('http')) {
+      return { status: 'pending', statusUrl: d.statusUrl, title: d.title };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function pollTubeApiConversion(statusUrl: string): Promise<{
+  status: 'pending' | 'completed' | 'failed';
+  progress: number;
+  title?: string;
+  downloadUrl?: string;
+}> {
+  try {
+    const validStatusUrl = validatePublicMediaUrl(statusUrl).toString();
+    const cfg = await getTubeApiConfig();
+    const resp = await fetch(
+      `${cfg.w1}/?u=${encodeURIComponent(Buffer.from(validStatusUrl).toString('base64'))}&e=p&api_key=${encodeURIComponent(cfg.apiKey)}&_=${Date.now()}`,
+      {
+        headers: {
+          'User-Agent': FIREFOX_UA,
+          Origin: 'https://tubeapi.org',
+          Referer: 'https://tubeapi.org/',
+        },
+        signal: AbortSignal.timeout(12000),
+      }
+    );
+    if (!resp.ok) {
+      return { status: 'pending', progress: 0 };
+    }
+    const d = (await resp.json()) as {
+      status?: string;
+      progress?: number;
+      title?: string;
+      downloadUrl?: string;
+    };
+    if (d?.status === 'completed' && d?.downloadUrl) {
+      return {
+        status: 'completed',
+        progress: 100,
+        title: d.title,
+        downloadUrl: d.downloadUrl,
+      };
+    }
+    if (d?.status === 'failed' || d?.status === 'error') {
+      return { status: 'failed', progress: 0 };
+    }
+    return {
+      status: 'pending',
+      progress: Number(d?.progress || 0),
+      title: d?.title,
+    };
+  } catch {
+    return { status: 'pending', progress: 0 };
+  }
+}
+
+async function resolveTubeApiDownloadUrl(
+  videoUrl: string,
+  format: 'mp4' | 'mp3'
+): Promise<string | null> {
+  const started = await startTubeApiConversion(videoUrl, format);
+  if (!started) return null;
+  if (started.status === 'completed' && started.downloadUrl) {
+    return started.downloadUrl;
+  }
+  if (!started.statusUrl) return null;
+
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const polled = await pollTubeApiConversion(started.statusUrl);
+    if (polled.status === 'completed' && polled.downloadUrl) {
+      return polled.downloadUrl;
+    }
+    if (polled.status === 'failed') return null;
+  }
+  return null;
 }
 
 async function fetchCliptoYouTubeMp3Response(
@@ -1426,6 +1696,137 @@ async function fetchCliptoYouTubeMp3Response(
     return resp;
   } catch {
     return null;
+  }
+}
+
+async function probeDirectStream(
+  targetUrl: string,
+  referer?: string
+): Promise<{ ok: boolean; contentLength: number | null; contentDisposition: string | null }> {
+  try {
+    const parsed = validatePublicMediaUrl(targetUrl);
+    const resp = await safeFetch(parsed.toString(), {
+      method: 'GET',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        Referer: referer || `${parsed.origin}/`,
+        Range: 'bytes=0-1023',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    const ok =
+      (resp.ok || resp.status === 206) &&
+      !ct.includes('text/html') &&
+      !ct.includes('application/json');
+    const cr = resp.headers.get('content-range');
+    let totalLen: number | null = null;
+    if (cr) {
+      const m = cr.match(/\/(\d+)$/);
+      if (m) totalLen = Number(m[1]);
+    }
+    if (!totalLen) {
+      const cl = Number(resp.headers.get('content-length') || 0);
+      if (cl > 1024) totalLen = cl;
+    }
+    const contentDisposition = resp.headers.get('content-disposition');
+    await resp.body?.cancel().catch(() => {});
+    return { ok, contentLength: totalLen, contentDisposition };
+  } catch {
+    return { ok: false, contentLength: null, contentDisposition: null };
+  }
+}
+
+export async function prepareMediaDownload(req: Request, res: Response): Promise<void> {
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    action?: string;
+    url?: string;
+    directUrl?: string;
+    ext?: string;
+    mode?: string;
+    statusUrl?: string;
+  };
+  const action = body.action === 'poll' ? 'poll' : 'start';
+
+  if (action === 'poll') {
+    const statusUrl = String(body.statusUrl || '').trim();
+    if (!statusUrl) {
+      res.status(400).json({ error: 'Missing statusUrl for conversion polling.' });
+      return;
+    }
+    try {
+      const polled = await pollTubeApiConversion(statusUrl);
+      res.status(200).json(polled);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+    return;
+  }
+
+  const rawUrl = String(body.url || '').trim();
+  const directUrl = String(body.directUrl || '').trim();
+  const ext = String(body.ext || 'mp4').toLowerCase() === 'mp3' ? 'mp3' : 'mp4';
+  const mode = String(body.mode || 'video') === 'audio' ? 'audio' : 'video';
+
+  try {
+    const parsedSource = validatePublicMediaUrl(rawUrl || directUrl).toString();
+    const platform = detectPlatform(parsedSource);
+
+    if (directUrl) {
+      const parsedDirect = validatePublicMediaUrl(directUrl).toString();
+      const probed = await probeDirectStream(parsedDirect, parsedSource);
+      if (probed.ok) {
+        res.status(200).json({
+          status: 'completed',
+          progress: 100,
+          preparedUrl: parsedDirect,
+          sizeBytes: probed.contentLength,
+        });
+        return;
+      }
+
+      // Expired CDN URL — re-inspect fresh direct URL automatically
+      if (rawUrl) {
+        const refreshed = await inspectMediaUrl(parsedSource);
+        const replacement =
+          refreshed.formats.find((f) => f.type === mode && f.ext === ext && f.directUrl) ||
+          refreshed.formats.find((f) => f.directUrl);
+        if (replacement?.directUrl) {
+          res.status(200).json({
+            status: 'completed',
+            progress: 100,
+            preparedUrl: replacement.directUrl,
+            sizeBytes: replacement.sizeBytes,
+          });
+          return;
+        }
+      }
+    }
+
+    if (platform === 'youtube') {
+      const format: 'mp4' | 'mp3' = ext === 'mp3' || mode === 'audio' ? 'mp3' : 'mp4';
+      const started = await startTubeApiConversion(parsedSource, format);
+      if (started) {
+        res.status(200).json({
+          status: started.status,
+          progress: started.status === 'completed' ? 100 : 5,
+          statusUrl: started.statusUrl,
+          preparedUrl: started.downloadUrl,
+          title: started.title,
+        });
+        return;
+      }
+
+      if (format === 'mp3') {
+        res.status(200).json({ status: 'completed', progress: 100 });
+        return;
+      }
+    }
+
+    // Direct stream fallback through /api/media/download
+    res.status(200).json({ status: 'completed', progress: 100 });
+  } catch (err: unknown) {
+    res.status(400).json({ error: (err as Error).message || 'Unable to prepare media download.' });
   }
 }
 
@@ -1469,6 +1870,7 @@ async function pipeUpstreamToResponse(
 export async function streamMediaDownload(req: Request, res: Response): Promise<void> {
   const rawUrl = String(req.query.url || '');
   const directUrl = String(req.query.directUrl || '');
+  const preparedUrl = String(req.query.preparedUrl || '');
   const rawFormatSpec = String(req.query.formatSpec || 'bestvideo+bestaudio/best').trim();
   const formatSpec =
     rawFormatSpec.length <= 120 && /^[a-zA-Z0-9_+[\]=<>/.,:-]+$/.test(rawFormatSpec)
@@ -1482,20 +1884,21 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
   const downloadFilename = buildDomainPrefixedFilename(domainName, rawTitle, quality, ext);
 
   try {
-    validatePublicMediaUrl(rawUrl || directUrl);
+    validatePublicMediaUrl(preparedUrl || directUrl || rawUrl);
   } catch (err: unknown) {
     res.status(400).json({ error: (err as Error).message });
     return;
   }
 
-  // Strategy 1: Direct progressive CDN stream proxy (instant, zero temp disk overhead)
-  if (directUrl) {
+  // Strategy 1: Pre-resolved or direct CDN stream proxy (instant, zero temp disk overhead)
+  const candidateStreamUrl = preparedUrl || directUrl;
+  if (candidateStreamUrl) {
     try {
-      const parsedDirect = validatePublicMediaUrl(directUrl);
-      const upstream = await safeFetch(parsedDirect.toString(), {
+      const parsedStream = validatePublicMediaUrl(candidateStreamUrl);
+      const upstream = await safeFetch(parsedStream.toString(), {
         headers: {
           'User-Agent': FIREFOX_UA,
-          Referer: rawUrl || `${parsedDirect.origin}/`,
+          Referer: rawUrl || `${parsedStream.origin}/`,
         },
         signal: AbortSignal.timeout(60000),
       });
@@ -1524,7 +1927,7 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
   const parsedSourceUrl = validatePublicMediaUrl(rawUrl).toString();
   const platform = detectPlatform(parsedSourceUrl);
 
-  // Strategy 2: Direct cloud YouTube MP3 / MP4 stream conversion (works without local yt-dlp bot blocks)
+  // Strategy 2: Cloud YouTube MP3 / MP4 stream conversion (works without local yt-dlp bot blocks)
   if (platform === 'youtube') {
     if (ext === 'mp3' || mode === 'audio') {
       const cliptoMp3 = await fetchCliptoYouTubeMp3Response(parsedSourceUrl);
@@ -1534,22 +1937,15 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
       }
     }
 
-    const formatCode =
-      ext === 'mp3' || mode === 'audio'
-        ? 'mp3hd'
-        : quality.includes('1080') || quality.includes('2160') || quality.includes('1440')
-        ? 'mp4hd'
-        : 'mp4';
-
-    const noTubeStreamUrl = await resolveNoTubeDownloadStream(parsedSourceUrl, formatCode);
-    if (noTubeStreamUrl) {
+    const tubeUrl = await resolveTubeApiDownloadUrl(
+      parsedSourceUrl,
+      ext === 'mp3' || mode === 'audio' ? 'mp3' : 'mp4'
+    );
+    if (tubeUrl) {
       try {
-        const upstream = await safeFetch(noTubeStreamUrl, {
-          headers: {
-            'User-Agent': FIREFOX_UA,
-            Referer: 'https://notube.net/',
-          },
-          signal: AbortSignal.timeout(55000),
+        const upstream = await safeFetch(tubeUrl, {
+          headers: { 'User-Agent': FIREFOX_UA },
+          signal: AbortSignal.timeout(60000),
         });
         const ct = (upstream.headers.get('content-type') || '').toLowerCase();
         if (upstream.ok && upstream.body && !ct.includes('text/html')) {

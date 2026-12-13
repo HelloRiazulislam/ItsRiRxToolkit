@@ -628,6 +628,91 @@ async function inspectInstagram(url) {
   return null;
 }
 
+async function inspectCliptoUniversal(url, expectedPlatform) {
+  try {
+    const resp = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Referer: 'https://www.clipto.com/',
+      },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) return null;
+    const d = await resp.json();
+    if (!d?.success || !Array.isArray(d.medias) || d.medias.length === 0) return null;
+
+    const formats = [];
+    const seen = new Set();
+    for (let i = 0; i < d.medias.length; i++) {
+      const m = d.medias[i];
+      if (!m?.url || !String(m.url).startsWith('http')) continue;
+      const extLower = String(m.extension || 'mp4').toLowerCase();
+      const qLower = String(m.quality || '').toLowerCase();
+      const isAudio =
+        m.type === 'audio' || m.is_audio || extLower === 'mp3' || qLower.includes('audio');
+      const ext = isAudio ? 'mp3' : 'mp4';
+      const quality = isAudio
+        ? '320kbps'
+        : m.height && m.height >= 1080
+        ? '1080p'
+        : m.height && m.height >= 720
+        ? '720p'
+        : qLower.includes('hd')
+        ? '1080p'
+        : qLower.includes('sd')
+        ? '360p'
+        : m.quality || 'HD';
+      const dedupeKey = `${ext}-${quality}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const bytes = m.contentLength ? Number(m.contentLength) : null;
+      formats.push({
+        id: `clipto-${ext}-${i}`,
+        label: isAudio
+          ? 'Original Audio Track (MP3)'
+          : qLower.includes('no_watermark')
+          ? `${quality} Video · No Watermark`
+          : `${quality} Video (${ext.toUpperCase()})`,
+        quality,
+        ext,
+        type: isAudio ? 'audio' : 'video',
+        height: isAudio ? 0 : m.height || (quality === '1080p' ? 1080 : quality === '720p' ? 720 : 480),
+        fps: isAudio ? null : m.fps || 30,
+        codec: isAudio ? 'MP3' : 'H.264 + AAC',
+        sizeBytes: bytes && Number.isFinite(bytes) ? bytes : null,
+        sizeLabel: formatBytes(bytes),
+        badge: isAudio ? 'Audio' : qLower.includes('hd') ? 'Best HD' : 'Standard',
+        directUrl: m.url,
+      });
+    }
+
+    if (formats.length === 0) return null;
+
+    const author =
+      d.author || (d.unique_id ? `@${d.unique_id}` : `${expectedPlatform.toUpperCase()} Creator`);
+    const durationSeconds = Math.round(Number(d.duration || 0));
+
+    return {
+      platform: expectedPlatform,
+      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author),
+      author,
+      durationSeconds,
+      durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
+      thumbnail: makeThumbProxyUrl(d.thumbnail || ''),
+      sourceUrl: url,
+      extractor: 'clipto-direct',
+      formats,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function inspectYouTubeDirect(url) {
   let title = '';
   let author = 'YouTube Channel';
@@ -779,7 +864,7 @@ export default async function handler(req, res) {
     const platform = detectPlatform(url);
 
     if (platform === 'facebook') {
-      const fb = await inspectFacebook(url);
+      const fb = (await inspectFacebook(url)) || (await inspectCliptoUniversal(url, 'facebook'));
       if (fb) return res.status(200).json(fb);
       return res.status(422).json({
         error:
@@ -788,7 +873,7 @@ export default async function handler(req, res) {
     }
 
     if (platform === 'tiktok') {
-      const tt = await inspectTikTok(url);
+      const tt = (await inspectTikTok(url)) || (await inspectCliptoUniversal(url, 'tiktok'));
       if (tt) return res.status(200).json(tt);
       return res.status(422).json({
         error: 'Could not extract this TikTok video. Please verify the link is public.',
@@ -796,7 +881,7 @@ export default async function handler(req, res) {
     }
 
     if (platform === 'instagram') {
-      const ig = await inspectInstagram(url);
+      const ig = (await inspectInstagram(url)) || (await inspectCliptoUniversal(url, 'instagram'));
       if (ig) return res.status(200).json(ig);
       return res.status(422).json({
         error:
