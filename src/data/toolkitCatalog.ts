@@ -61,8 +61,7 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     category: 'Office & Productivity',
     desc: 'All-in-one lightweight office suite with PDF and templates',
     icon: 'FileText',
-    popular: true,
-    altIds: ['XP9M5KQVZM2MZ2']
+    popular: true
   },
   {
     id: 'TheDocumentFoundation.LibreOffice',
@@ -90,6 +89,44 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'FileText',
     popular: true,
     altIds: ['Adobe.Acrobat.Reader.32-bit', 'XPDP273C0XHQH2']
+  },
+  {
+    id: 'Notion.Notion',
+    name: 'Notion',
+    category: 'Office & Productivity',
+    desc: 'All-in-one connected workspace for notes, docs, wikis and task boards',
+    icon: 'FileText',
+    popular: true
+  },
+  {
+    id: 'Obsidian.Obsidian',
+    name: 'Obsidian',
+    category: 'Office & Productivity',
+    desc: 'Fast, private local-first Markdown knowledge base and note taking app',
+    icon: 'FileText',
+    popular: true
+  },
+  {
+    id: 'ONLYOFFICE.DesktopEditors',
+    name: 'ONLYOFFICE Desktop',
+    category: 'Office & Productivity',
+    desc: 'Free MS Office compatible suite for documents, spreadsheets and slides',
+    icon: 'FileText'
+  },
+  {
+    id: 'SumatraPDF.SumatraPDF',
+    name: 'SumatraPDF',
+    category: 'Office & Productivity',
+    desc: 'Ultra-lightweight instant reader for PDF, EPUB, MOBI and comic formats',
+    icon: 'FileText',
+    popular: true
+  },
+  {
+    id: 'Foxit.FoxitReader',
+    name: 'Foxit PDF Reader',
+    category: 'Office & Productivity',
+    desc: 'Fast, lightweight PDF reader with annotation, signing and form tools',
+    icon: 'FileText'
   },
 
   // 2. Cloud & Storage
@@ -123,7 +160,7 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     directArgs: '/S'
   },
   {
-    id: 'Mega.MEGAsync',
+    id: 'Mega.MEGASync',
     name: 'MEGA',
     category: 'Cloud & Storage',
     desc: 'Encrypted cloud storage with 20GB free storage and auto-sync',
@@ -132,10 +169,18 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     directUrl: 'https://mega.nz/MEGAsyncSetup64.exe',
     directArgs: '/S'
   },
+  {
+    id: 'LocalSend.LocalSend',
+    name: 'LocalSend',
+    category: 'Cloud & Storage',
+    desc: 'Share files fast over local Wi-Fi between Windows, Android & iPhone',
+    icon: 'Cloud',
+    popular: true
+  },
 
   // 3. Remote Access
   {
-    id: 'AnyDeskSoftwareGmbH.AnyDesk',
+    id: 'AnyDesk.AnyDesk',
     name: 'AnyDesk',
     category: 'Remote Access',
     desc: 'Ultra-low latency secure remote desktop connection software',
@@ -155,24 +200,31 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     directArgs: '/S'
   },
   {
-    id: 'RustDesk.RustDesk',
-    name: 'RustDesk',
-    category: 'Remote Access',
-    desc: 'Open source self-hosted remote desktop software written in Rust',
-    icon: 'Monitor',
-    popular: true,
-    directUrl: 'https://github.com/rustdesk/rustdesk/releases/download/1.3.8/rustdesk-1.3.8-x86_64.exe',
-    directArgs: '--silent-install'
-  },
-  {
     id: 'PuTTY.PuTTY',
     name: 'PuTTY',
     category: 'Remote Access',
     desc: 'Free SSH, Telnet, and raw socket terminal emulator client',
     icon: 'Monitor',
     popular: true,
-    directUrl: 'https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-0.83-installer.msi',
+    directUrl: 'https://the.earth.li/~sgtatham/putty/0.85/w64/putty-64bit-0.85-installer.msi',
     installerType: 'msi'
+  },
+  {
+    id: 'Parsec.Parsec',
+    name: 'Parsec',
+    category: 'Remote Access',
+    desc: 'Ultra-low latency 60fps remote desktop for work, editing & cloud gaming',
+    icon: 'Monitor',
+    popular: true,
+    directUrl: 'https://builds.parsec.app/package/parsec-windows.exe',
+    directArgs: '/silent /norun /nocleanuser'
+  },
+  {
+    id: 'Tailscale.Tailscale',
+    name: 'Tailscale',
+    category: 'Remote Access',
+    desc: 'Zero-config WireGuard mesh VPN to securely access home or office PCs',
+    icon: 'Monitor'
   },
 
   // 4. Graphics & Design
@@ -193,7 +245,7 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     desc: 'Visual design platform for presentations, social posts and banners',
     icon: 'Palette',
     popular: true,
-    directUrl: 'https://desktop-release.canva-deploy.com/Canva%20Setup.exe',
+    directUrl: 'https://desktop-release.canva.com/Canva%20Setup%201.130.0.exe',
     directArgs: '/S'
   },
   {
@@ -220,6 +272,28 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'Palette',
     popular: true
   },
+  {
+    id: 'dotPDN.PaintDotNet',
+    name: 'Paint.NET',
+    category: 'Graphics & Design',
+    desc: 'Fast, intuitive Windows image and photo editor with layers and plugins',
+    icon: 'Palette',
+    popular: true
+  },
+  {
+    id: 'KDE.Krita',
+    name: 'Krita',
+    category: 'Graphics & Design',
+    desc: 'Professional open source digital painting and illustration studio',
+    icon: 'Palette'
+  },
+  {
+    id: 'IrfanSkiljan.IrfanView',
+    name: 'IrfanView',
+    category: 'Graphics & Design',
+    desc: 'Ultra-fast classic image viewer, batch converter and quick editor',
+    icon: 'Palette'
+  },
 
   // 5. AI Tools
   {
@@ -230,18 +304,8 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'Bot',
     popular: true,
     altIds: ['9NT1R1C2HH7J'],
-    directUrl: 'https://persistent.oaistatic.com/sidekick/public/ChatGPT_Desktop_public_latest.msix',
+    directUrl: 'https://persistent.oaistatic.com/codex-app-prod/releases/26.1215.2850.0/ChatGPT-x64.msix',
     installerType: 'msix'
-  },
-  {
-    id: 'Google.Gemini',
-    name: 'Google Gemini',
-    category: 'AI Tools',
-    desc: 'Google next-generation multimodal assistant desktop web-app launcher',
-    icon: 'Bot',
-    popular: true,
-    directUrl: 'https://gemini.google.com',
-    installerType: 'pwa'
   },
   {
     id: 'Anthropic.Claude',
@@ -254,26 +318,40 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     directArgs: '-s'
   },
   {
-    id: '9NHT9RB2F4HD',
+    id: 'Microsoft.Copilot',
     name: 'Microsoft Copilot',
     category: 'AI Tools',
     desc: 'AI companion for web search, drafting documents and system automation',
     icon: 'Bot',
-    source: 'msstore',
-    altIds: ['Microsoft.Copilot'],
-    directUrl: 'https://copilot.microsoft.com',
-    installerType: 'pwa'
+    altIds: ['9NHT9RB2F4HD'],
+    directUrl: 'https://download.microsoft.com/download/7466709b-05c7-4531-9db6-8836cd77d017/CopilotStableEnterpriseX64.msi',
+    installerType: 'msi'
   },
   {
     id: 'Perplexity.Comet',
-    name: 'Perplexity AI',
+    name: 'Perplexity Comet AI',
     category: 'AI Tools',
-    desc: 'AI search engine & assistant providing cited conversational factual answers',
+    desc: 'AI search engine & browser assistant providing cited conversational answers',
     icon: 'Bot',
     popular: true,
-    altIds: ['9N5XY97K3B55', 'Perplexity.Perplexity'],
-    directUrl: 'https://www.perplexity.ai',
-    installerType: 'pwa'
+    directUrl: 'https://www.perplexity.ai/rest/browser/download?platform=win_x64&channel=stable',
+    directArgs: '--install --silent'
+  },
+  {
+    id: 'Anysphere.Cursor',
+    name: 'Cursor AI Editor',
+    category: 'AI Tools',
+    desc: 'AI-first code editor built for pair programming and smart refactoring',
+    icon: 'Bot',
+    popular: true
+  },
+  {
+    id: 'Ollama.Ollama',
+    name: 'Ollama (Local AI)',
+    category: 'AI Tools',
+    desc: 'Run open LLMs like Llama, Gemma and DeepSeek locally on your Windows PC',
+    icon: 'Bot',
+    popular: true
   },
 
   // 6. Backup & Recovery
@@ -285,23 +363,21 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'HardDriveDownload'
   },
   {
-    id: 'Hasleo.HasleoBackupSuite',
-    name: 'Macrium Reflect / Hasleo Backup',
+    id: 'Hasleo.BackupSuiteFree',
+    name: 'Hasleo Backup Suite Free',
     category: 'Backup & Recovery',
     desc: 'Complete disk cloning, image backup and bare-metal restore solution',
     icon: 'HardDriveDownload',
     popular: true,
-    altIds: ['Macrium.Reflect', 'Macrium.ReflectFree'],
-    directUrl: 'https://updates.macrium.com/reflect/v8/v8.0.7783/reflect_setup_free_x64.exe',
-    directArgs: '/qn /norestart'
+    directUrl: 'https://www.easyuefi.com/backup-software/downloads/Hasleo_Backup_Suite_Free.exe',
+    directArgs: '/VERYSILENT /NORESTART'
   },
   {
     id: 'EaseUS.TodoBackup',
     name: 'EaseUS Todo Backup',
     category: 'Backup & Recovery',
     desc: '1-click partition and disk image backup and clone utility',
-    icon: 'HardDriveDownload',
-    altIds: ['EaseUS.TodoBackupFree']
+    icon: 'HardDriveDownload'
   },
 
   // 7. System & Hardware
@@ -346,6 +422,38 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'Cpu',
     popular: true
   },
+  {
+    id: 'REALiX.HWiNFO',
+    name: 'HWiNFO',
+    category: 'System & Hardware',
+    desc: 'Comprehensive real-time hardware diagnostics, temperatures and sensor tool',
+    icon: 'Cpu',
+    popular: true
+  },
+  {
+    id: 'Guru3D.Afterburner',
+    name: 'MSI Afterburner',
+    category: 'System & Hardware',
+    desc: 'Most popular GPU overclocking, fan curve control and in-game FPS overlay',
+    icon: 'Cpu',
+    popular: true
+  },
+  {
+    id: 'AntibodySoftware.WizTree',
+    name: 'WizTree Disk Analyzer',
+    category: 'System & Hardware',
+    desc: 'Fastest NTFS disk space analyzer finding what files eat your storage',
+    icon: 'Cpu',
+    popular: true
+  },
+  {
+    id: 'RevoUninstaller.RevoUninstaller',
+    name: 'Revo Uninstaller',
+    category: 'System & Hardware',
+    desc: 'Cleanly uninstalls stubborn programs and removes leftover registry junk',
+    icon: 'Cpu',
+    popular: true
+  },
 
   // 8. Network Tools
   {
@@ -382,9 +490,23 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     desc: 'Fast, robust LAN scanner locating all local connected IP devices',
     icon: 'Network',
     popular: true,
-    altIds: ['AdvancedIPScanner.AdvancedIPScanner'],
     directUrl: 'https://download.advanced-ip-scanner.com/download/files/Advanced_IP_Scanner_2.5.4594.1.exe',
     directArgs: '/VERYSILENT /NORESTART'
+  },
+  {
+    id: 'Cloudflare.Warp',
+    name: 'Cloudflare WARP (1.1.1.1)',
+    category: 'Network Tools',
+    desc: 'Fast, free encrypted 1.1.1.1 DNS and secure internet tunnel by Cloudflare',
+    icon: 'Network',
+    popular: true
+  },
+  {
+    id: 'WireGuard.WireGuard',
+    name: 'WireGuard VPN',
+    category: 'Network Tools',
+    desc: 'Lightweight, modern high-speed VPN tunnel client for Windows',
+    icon: 'Network'
   },
 
   // 9. Download Tools
@@ -403,7 +525,6 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     desc: 'Modern free download accelerator and BitTorrent client',
     icon: 'HardDriveDownload',
     popular: true,
-    altIds: ['FreeDownloadManager.FreeDownloadManager'],
     directUrl: 'https://files2.freedownloadmanager.org/6/latest/fdm_x64_setup.exe',
     directArgs: '/VERYSILENT /NORESTART'
   },
@@ -415,28 +536,25 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'HardDriveDownload',
     popular: true
   },
+  {
+    id: 'yt-dlp.yt-dlp',
+    name: 'yt-dlp',
+    category: 'Download Tools',
+    desc: 'Most powerful CLI media downloader for YouTube, Facebook and 1000+ sites',
+    icon: 'HardDriveDownload',
+    popular: true
+  },
 
   // 10. Database & Server
   {
-    id: 'dbeaver.dbeaver',
+    id: 'DBeaver.DBeaver.Community',
     name: 'DBeaver',
     category: 'Database & Server',
     desc: 'Universal free database tool supporting PostgreSQL, MySQL, SQLite and more',
     icon: 'Database',
     popular: true,
-    directUrl: 'https://dbeaver.io/files/dbeaver-ce-latest-x86_64-setup.exe',
+    directUrl: 'https://github.com/dbeaver/dbeaver/releases/download/26.3.0/dbeaver-ce-26.3.0-windows-x86_64.exe',
     directArgs: '/S /allusers'
-  },
-  {
-    id: 'TimKosse.FileZilla.Client',
-    name: 'FileZilla',
-    category: 'Database & Server',
-    desc: 'Fast and reliable cross-platform FTP, FTPS and SFTP client',
-    icon: 'Database',
-    popular: true,
-    altIds: ['FileZilla.FileZilla'],
-    directUrl: 'https://download.filezilla-project.org/client/FileZilla_3.68.1_win64-setup.exe',
-    directArgs: '/S'
   },
   {
     id: 'PostgreSQL.pgAdmin',
@@ -445,6 +563,36 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     desc: 'Management tool and administration platform for PostgreSQL databases',
     icon: 'Database',
     popular: true
+  },
+  {
+    id: 'Docker.DockerDesktop',
+    name: 'Docker Desktop',
+    category: 'Database & Server',
+    desc: 'Build, run and manage local containers, databases and dev stacks easily',
+    icon: 'Database',
+    popular: true
+  },
+  {
+    id: 'Postman.Postman',
+    name: 'Postman',
+    category: 'Database & Server',
+    desc: 'Industry-standard REST, GraphQL and WebSocket API testing client',
+    icon: 'Database',
+    popular: true
+  },
+  {
+    id: 'HeidiSQL.HeidiSQL',
+    name: 'HeidiSQL',
+    category: 'Database & Server',
+    desc: 'Lightweight, fast GUI manager for MySQL, MariaDB, PostgreSQL and SQLite',
+    icon: 'Database'
+  },
+  {
+    id: 'MongoDB.Compass.Full',
+    name: 'MongoDB Compass',
+    category: 'Database & Server',
+    desc: 'Official GUI to explore, query and optimize MongoDB collections visually',
+    icon: 'Database'
   },
 
   // 11. Web Browsers
@@ -494,6 +642,28 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     altIds: ['Opera.OperaGX'],
     directUrl: 'https://net.geo.opera.com/opera/stable/windows',
     directArgs: '/install /silent /launchopera=0'
+  },
+  {
+    id: 'Vivaldi.Vivaldi',
+    name: 'Vivaldi Browser',
+    category: 'Web Browsers',
+    desc: 'Highly customizable power-user browser with workspaces and ad blocker',
+    icon: 'Globe'
+  },
+  {
+    id: 'Zen-Team.Zen-Browser',
+    name: 'Zen Browser',
+    category: 'Web Browsers',
+    desc: 'Beautiful, privacy-focused vertical-tabs browser built on Firefox',
+    icon: 'Globe',
+    popular: true
+  },
+  {
+    id: 'TorProject.TorBrowser',
+    name: 'Tor Browser',
+    category: 'Web Browsers',
+    desc: 'Maximum anonymity web browser routing traffic over the Tor network',
+    icon: 'Globe'
   },
 
   // 12. Developer & Coding
@@ -545,6 +715,43 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     popular: true,
     altIds: ['OpenJS.NodeJS']
   },
+  {
+    id: 'Microsoft.WindowsTerminal',
+    name: 'Windows Terminal',
+    category: 'Developer & Coding',
+    desc: 'Modern tabbed GPU-accelerated terminal for PowerShell, CMD and WSL',
+    icon: 'Code2',
+    popular: true
+  },
+  {
+    id: 'Microsoft.PowerShell',
+    name: 'PowerShell 7',
+    category: 'Developer & Coding',
+    desc: 'Modern cross-platform PowerShell automation shell and scripting engine',
+    icon: 'Code2'
+  },
+  {
+    id: 'GitHub.GitHubDesktop',
+    name: 'GitHub Desktop',
+    category: 'Developer & Coding',
+    desc: 'Clean visual Git client for commits, branches, pull requests and sync',
+    icon: 'Code2',
+    popular: true
+  },
+  {
+    id: 'SublimeHQ.SublimeText.4',
+    name: 'Sublime Text 4',
+    category: 'Developer & Coding',
+    desc: 'Ultra-responsive text editor for code, markup and instant search',
+    icon: 'Code2'
+  },
+  {
+    id: 'JetBrains.Toolbox',
+    name: 'JetBrains Toolbox',
+    category: 'Developer & Coding',
+    desc: 'Official manager for IntelliJ IDEA, PyCharm, WebStorm and Rider IDEs',
+    icon: 'Code2'
+  },
 
   // 13. Multimedia
   {
@@ -589,6 +796,37 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     category: 'Multimedia',
     desc: 'High performance video transcoder and format converter',
     icon: 'Film'
+  },
+  {
+    id: 'clsid2.mpc-hc',
+    name: 'MPC-HC Media Player',
+    category: 'Multimedia',
+    desc: 'Classic ultra-lightweight open source video player for low-end & 4K PCs',
+    icon: 'Film',
+    popular: true
+  },
+  {
+    id: 'CodecGuide.K-LiteCodecPack.Standard',
+    name: 'K-Lite Codec Pack',
+    category: 'Multimedia',
+    desc: 'Essential Windows audio/video codecs + MPC-HC for all media formats',
+    icon: 'Film',
+    popular: true
+  },
+  {
+    id: 'KDE.Kdenlive',
+    name: 'Kdenlive Video Editor',
+    category: 'Multimedia',
+    desc: 'Free, full-featured multi-track non-linear video editor without watermark',
+    icon: 'Film'
+  },
+  {
+    id: 'Gyan.FFmpeg',
+    name: 'FFmpeg',
+    category: 'Multimedia',
+    desc: 'Universal command-line audio/video converter, trimmer and muxer tool',
+    icon: 'Film',
+    popular: true
   },
 
   // 14. Utilities & Tools
@@ -646,8 +884,7 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     name: 'Rufus USB Creator',
     category: 'Utilities & Tools',
     desc: 'Create bootable USB drives for Windows and Linux installations',
-    icon: 'Wrench',
-    directUrl: 'https://github.com/pbatard/rufus/releases/download/v4.6/rufus-4.6p.exe'
+    icon: 'Wrench'
   },
   {
     id: 'ShareX.ShareX',
@@ -667,15 +904,36 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     altIds: ['9NBLGGH516XP']
   },
   {
-    id: 'OmicronLab.AvroKeyboard',
+    id: 'OmicronLab.Avro',
     name: 'Avro Keyboard',
     category: 'Utilities & Tools',
     desc: 'Standard phonetic Bangla typing software for Windows',
     icon: 'Wrench',
     popular: true,
-    altIds: ['OmicronLab.Avro'],
-    directUrl: 'https://github.com/ugcoder/avro/releases/download/v5.6.0/setup_avrokeyboard_5.6.0.exe',
+    directUrl: 'https://www.omicronlab.com/download/setup_avrokeyboard_5.6.0.exe',
     directArgs: '/VERYSILENT /NORESTART'
+  },
+  {
+    id: 'Microsoft.DotNet.DesktopRuntime.8',
+    name: '.NET 8 Desktop Runtime',
+    category: 'Utilities & Tools',
+    desc: 'Required Microsoft .NET 8 runtime framework for modern Windows apps',
+    icon: 'Wrench',
+    popular: true
+  },
+  {
+    id: 'Greenshot.Greenshot',
+    name: 'Greenshot',
+    category: 'Utilities & Tools',
+    desc: 'Lightweight, fast screenshot capture tool with quick editor & annotation',
+    icon: 'Wrench'
+  },
+  {
+    id: 'AutoHotkey.AutoHotkey',
+    name: 'AutoHotkey',
+    category: 'Utilities & Tools',
+    desc: 'Popular Windows automation scripting for custom hotkeys and macros',
+    icon: 'Wrench'
   },
 
   // 15. Communication
@@ -687,7 +945,6 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     icon: 'MessageSquare',
     popular: true,
     source: 'msstore',
-    altIds: ['WhatsApp.WhatsApp'],
     directUrl: 'https://get.microsoft.com/installer/download/9NKSQGP7F2NH',
     directArgs: '/silent'
   },
@@ -729,6 +986,21 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     altIds: ['XP8BT8DW290MPQ'],
     directUrl: 'https://statics.teams.cdn.office.net/production-windows-x64/enterprise/webview2/lkg/MSTeams-x64.msix',
     installerType: 'msix'
+  },
+  {
+    id: 'SlackTechnologies.Slack',
+    name: 'Slack',
+    category: 'Communication',
+    desc: 'Team workspace messaging, channels, huddles and workflow integrations',
+    icon: 'MessageSquare',
+    popular: true
+  },
+  {
+    id: 'OpenWhisperSystems.Signal',
+    name: 'Signal Desktop',
+    category: 'Communication',
+    desc: 'End-to-end encrypted private messaging and voice/video calling app',
+    icon: 'MessageSquare'
   },
 
   // 16. Gaming
@@ -795,9 +1067,29 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     desc: 'Play PC Game Pass titles, connect with friends and cloud gaming',
     icon: 'Gamepad2',
     source: 'msstore',
-    altIds: ['Microsoft.GamingApp', 'Microsoft.GamingServices'],
     directUrl: 'https://get.microsoft.com/installer/download/9MV0B5HZVK9Z',
     directArgs: '/silent'
+  },
+  {
+    id: 'GOG.Galaxy',
+    name: 'GOG Galaxy',
+    category: 'Gaming',
+    desc: 'DRM-free PC games launcher unifying Steam, Epic, Xbox & GOG libraries',
+    icon: 'Gamepad2'
+  },
+  {
+    id: 'Playnite.Playnite',
+    name: 'Playnite',
+    category: 'Gaming',
+    desc: 'Open source unified game library manager and emulator launcher',
+    icon: 'Gamepad2'
+  },
+  {
+    id: 'HeroicGamesLauncher.HeroicGamesLauncher',
+    name: 'Heroic Games Launcher',
+    category: 'Gaming',
+    desc: 'Fast open source launcher for Epic Games, GOG and Amazon Prime Gaming',
+    icon: 'Gamepad2'
   },
 
   // 17. Security & Privacy
@@ -826,6 +1118,21 @@ export const SOFTWARE_APPS: SoftwareApp[] = [
     name: 'Proton VPN',
     category: 'Security & Privacy',
     desc: 'High-speed Swiss VPN with rigorous no-logs policy',
+    icon: 'ShieldCheck'
+  },
+  {
+    id: 'KeePassXCTeam.KeePassXC',
+    name: 'KeePassXC',
+    category: 'Security & Privacy',
+    desc: 'Offline open source encrypted password manager vault (no cloud needed)',
+    icon: 'ShieldCheck',
+    popular: true
+  },
+  {
+    id: 'BleachBit.BleachBit',
+    name: 'BleachBit',
+    category: 'Security & Privacy',
+    desc: 'Privacy cleaner that shreds browser caches, logs and system junk',
     icon: 'ShieldCheck'
   }
 ];
@@ -1360,7 +1667,7 @@ export const PRESET_BUNDLES = [
     name: '💻 Developer Rig',
     badge: 'Code & Tools',
     desc: 'VS Code, Git, Python 3, Node.js LTS, DBeaver, PuTTY & 7-Zip with developer file extensions and telemetry disabled.',
-    apps: ['Microsoft.VisualStudioCode', 'Git.Git', 'Python.Python.3.13', 'OpenJS.NodeJS.LTS', 'Notepad++.Notepad++', 'PuTTY.PuTTY', 'dbeaver.dbeaver', '7zip.7zip'],
+    apps: ['Microsoft.VisualStudioCode', 'Git.Git', 'Python.Python.3.13', 'OpenJS.NodeJS.LTS', 'Notepad++.Notepad++', 'PuTTY.PuTTY', 'DBeaver.DBeaver.Community', '7zip.7zip'],
     tweaks: ['disable_telemetry', 'classic_context_menu', 'show_file_extensions', 'flush_dns_cache']
   },
   {
@@ -1368,7 +1675,7 @@ export const PRESET_BUNDLES = [
     name: '🚀 Extreme Debloat (Low-End PC)',
     badge: 'Speed & Lightweight',
     desc: 'Stripped-down setup for maximum speed: Chrome, VLC, 7-Zip + Copilot disable, bloatware purge, hibernate off & temp clean.',
-    apps: ['Google.Chrome', '7zip.7zip', 'VideoLAN.VLC', 'OmicronLab.AvroKeyboard'],
+    apps: ['Google.Chrome', '7zip.7zip', 'VideoLAN.VLC', 'OmicronLab.Avro'],
     tweaks: ['disable_telemetry', 'disable_bing_start', 'disable_win11_copilot', 'remove_uwp_bloatware', 'disable_hibernation', 'clean_temp_files']
   },
   {
@@ -1376,15 +1683,15 @@ export const PRESET_BUNDLES = [
     name: '🛡️ IT Admin & Safety Suite',
     badge: 'Diagnostic & Backup',
     desc: 'Everything search, PowerToys, CrystalDiskInfo, CPU-Z, DDU, Malwarebytes + Restore point, OEM Key extraction & Driver backup.',
-    apps: ['voidtools.Everything', 'Microsoft.PowerToys', 'CrystalDewWorld.CrystalDiskInfo', 'CPUID.CPU-Z', 'Wagnardsoft.DisplayDriverUninstaller', 'Malwarebytes.Malwarebytes', 'AnyDeskSoftwareGmbH.AnyDesk'],
+    apps: ['voidtools.Everything', 'Microsoft.PowerToys', 'CrystalDewWorld.CrystalDiskInfo', 'CPUID.CPU-Z', 'Wagnardsoft.DisplayDriverUninstaller', 'Malwarebytes.Malwarebytes', 'AnyDesk.AnyDesk'],
     tweaks: ['create_restore_point', 'backup_windows_oem_key', 'backup_all_system_drivers', 'sfc_scannow', 'dism_restore_health']
   },
   {
     id: 'ai',
     name: '🤖 AI Power User',
     badge: 'AI Assistants',
-    desc: 'ChatGPT, Gemini, Claude, Copilot & Perplexity with fast local search and clean temporary disk storage.',
-    apps: ['OpenAI.ChatGPT', 'Google.Gemini', 'Anthropic.Claude', '9NHT9RB2F4HD', 'Perplexity.Comet'],
+    desc: 'ChatGPT, Claude, Copilot & Perplexity with fast local search and clean temporary disk storage.',
+    apps: ['OpenAI.ChatGPT', 'Anthropic.Claude', 'Microsoft.Copilot', 'Perplexity.Comet'],
     tweaks: ['disable_bing_start', 'clean_temp_files']
   }
 ];

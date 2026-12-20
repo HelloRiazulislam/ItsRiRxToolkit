@@ -30,9 +30,6 @@ export function getSingleAppInstallCommand(app: SoftwareApp, includePause: boole
   const pauseSuffix = includePause
     ? `; Write-Host "\`nAll tasks finished! Press any key to close this window..." -ForegroundColor Yellow; cmd.exe /c pause | Out-Null`
     : '';
-  if (app.id === 'Google.Gemini') {
-    return `$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut("$env:USERPROFILE\\Desktop\\Google Gemini.lnk"); $s.TargetPath = "msedge.exe"; $s.Arguments = "--app=https://gemini.google.com"; $s.Save(); Start-Process "msedge.exe" "--app=https://gemini.google.com"${pauseSuffix}`;
-  }
   const sourceFlag = app.source ? ` --source ${app.source}` : '';
   const primaryCmd = `winget install --id ${app.id} -e${sourceFlag} --silent --accept-package-agreements --accept-source-agreements --disable-interactivity`;
   if (app.altIds && app.altIds.length > 0) {
@@ -222,16 +219,6 @@ echo.
       script += `echo [${idx + 1}/${apps.length}] Installing: ${safeAppName} ^(${app.id}^)...
 set "APP_DONE=0"
 `;
-
-      if (app.id === 'Google.Gemini') {
-        script += `echo   [*] Creating Desktop and Start Menu Web-App Launcher for Google Gemini...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $desktop = [Environment]::GetFolderPath('Desktop'); $s = $ws.CreateShortcut((Join-Path $desktop 'Google Gemini.lnk')); if (Test-Path 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe') { $s.TargetPath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'; $s.Arguments = '--app=https://gemini.google.com' } elseif (Test-Path 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') { $s.TargetPath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'; $s.Arguments = '--app=https://gemini.google.com' } else { $s.TargetPath = 'https://gemini.google.com' }; $s.Save()" >nul 2>&1
-set "APP_DONE=1"
-echo   [SUCCESS] ${safeAppName} Desktop Launcher created!
-echo.
-`;
-        return;
-      }
 
       // Primary Winget Install Attempt
       if (app.installerType === 'user_exe') {
@@ -446,24 +433,6 @@ Write-Host ""
       script += `Write-Host "[${idx + 1}/${apps.length}] Installing ${app.name} (${app.id})..." -ForegroundColor White
 $installed = $false
 `;
-      if (app.id === 'Google.Gemini') {
-        script += `try {
-    $ws = New-Object -ComObject WScript.Shell
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    $s = $ws.CreateShortcut((Join-Path $desktop 'Google Gemini.lnk'))
-    if (Test-Path 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe') {
-        $s.TargetPath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
-        $s.Arguments = '--app=https://gemini.google.com'
-    } else {
-        $s.TargetPath = 'https://gemini.google.com'
-    }
-    $s.Save()
-    $installed = $true
-    Write-Host "  [OK] ${app.name} Desktop Web-App created." -ForegroundColor Green
-} catch {}
-`;
-        return;
-      }
 
       script += `try {
     $p = Start-Process -FilePath $wingetCmd -ArgumentList @("install", "--id", "${app.id}", "-e"${sourceArgs}, "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -NoNewWindow -Wait -PassThru

@@ -16,10 +16,9 @@ const SIMPLE_ICONS_MAP: Record<string, { slug: string; color: string }> = {
   'Google.GoogleDrive': { slug: 'googledrive', color: '4285F4' },
   'Microsoft.OneDrive': { slug: 'microsoftonedrive', color: '0078D4' },
   'Dropbox.Dropbox': { slug: 'dropbox', color: '0061FF' },
-  'Mega.MEGAsync': { slug: 'mega', color: 'D9272E' },
-  'AnyDeskSoftwareGmbH.AnyDesk': { slug: 'anydesk', color: 'EF243B' },
+  'Mega.MEGASync': { slug: 'mega', color: 'D9272E' },
+  'AnyDesk.AnyDesk': { slug: 'anydesk', color: 'EF243B' },
   'TeamViewer.TeamViewer': { slug: 'teamviewer', color: '0E80E5' },
-  'RustDesk.RustDesk': { slug: 'rustdesk', color: '0E80E5' },
   'PuTTY.PuTTY': { slug: 'putty', color: '0000FF' },
   'Figma.Figma': { slug: 'figma', color: 'F24E1E' },
   'Canva.Canva': { slug: 'canva', color: '00C4CC' },
@@ -28,16 +27,11 @@ const SIMPLE_ICONS_MAP: Record<string, { slug: string; color: string }> = {
   'Inkscape.Inkscape': { slug: 'inkscape', color: '000000' },
   'BlenderFoundation.Blender': { slug: 'blender', color: 'F5792A' },
   'OpenAI.ChatGPT': { slug: 'openai', color: '10A37F' },
-  'Google.Gemini': { slug: 'googlegemini', color: '8E75FF' },
   'Anthropic.Claude': { slug: 'anthropic', color: 'D97757' },
   'Microsoft.Copilot': { slug: 'microsoftcopilot', color: '0078D4' },
-  '9NHT9RB2F4HD': { slug: 'microsoftcopilot', color: '0078D4' },
-  'Perplexity.Perplexity': { slug: 'perplexity', color: '20B2AA' },
   'Perplexity.Comet': { slug: 'perplexity', color: '20B2AA' },
   'Duplicati.Duplicati': { slug: 'duplicati', color: '2077B4' },
-  'Macrium.ReflectFree': { slug: 'microsoftexchange', color: '0078D4' },
-  'Hasleo.HasleoBackupSuite': { slug: 'microsoftexchange', color: '0078D4' },
-  'EaseUS.TodoBackupFree': { slug: 'serverless', color: 'FD5750' },
+  'Hasleo.BackupSuiteFree': { slug: 'microsoftexchange', color: '0078D4' },
   'EaseUS.TodoBackup': { slug: 'serverless', color: 'FD5750' },
   'CPUID.CPU-Z': { slug: 'cpu', color: '6B21A8' },
   'TechPowerUp.GPU-Z': { slug: 'nvidia', color: '76B900' },
@@ -47,15 +41,11 @@ const SIMPLE_ICONS_MAP: Record<string, { slug: string; color: string }> = {
   'WiresharkFoundation.Wireshark': { slug: 'wireshark', color: '1679A7' },
   'Insecure.Nmap': { slug: 'nmap', color: '2563EB' },
   'WinSCP.WinSCP': { slug: 'files', color: '2563EB' },
-  'AdvancedIPScanner.AdvancedIPScanner': { slug: 'radar', color: '0D9488' },
   'Famatech.AdvancedIPScanner': { slug: 'radar', color: '0D9488' },
   'Tonec.InternetDownloadManager': { slug: 'download', color: '16A34A' },
-  'FreeDownloadManager.FreeDownloadManager': { slug: 'fdroid', color: '1976D2' },
   'SoftDeluxe.FreeDownloadManager': { slug: 'fdroid', color: '1976D2' },
   'qBittorrent.qBittorrent': { slug: 'qbittorrent', color: '2F679F' },
-  'dbeaver.dbeaver': { slug: 'dbeaver', color: '382923' },
-  'FileZilla.FileZilla': { slug: 'filezilla', color: 'BF0000' },
-  'TimKosse.FileZilla.Client': { slug: 'filezilla', color: 'BF0000' },
+  'DBeaver.DBeaver.Community': { slug: 'dbeaver', color: '382923' },
   'PostgreSQL.pgAdmin': { slug: 'postgresql', color: '4169E1' },
   'Google.Chrome': { slug: 'googlechrome', color: '4285F4' },
   'Mozilla.Firefox': { slug: 'firefox', color: 'FF7139' },
@@ -82,8 +72,6 @@ const SIMPLE_ICONS_MAP: Record<string, { slug: string; color: string }> = {
   'ShareX.ShareX': { slug: 'sharex', color: '1888CC' },
   'File-New-Project.EarTrumpet': { slug: 'windows', color: '1E88E5' },
   'OmicronLab.Avro': { slug: 'keyboard', color: '059669' },
-  'OmicronLab.AvroKeyboard': { slug: 'keyboard', color: '059669' },
-  'WhatsApp.WhatsApp': { slug: 'whatsapp', color: '25D366' },
   '9NKSQGP7F2NH': { slug: 'whatsapp', color: '25D366' },
   'Telegram.TelegramDesktop': { slug: 'telegram', color: '26A5E4' },
   'Discord.Discord': { slug: 'discord', color: '5865F2' },
@@ -100,7 +88,33 @@ const SIMPLE_ICONS_MAP: Record<string, { slug: string; color: string }> = {
   '9MV0B5HZVK9Z': { slug: 'xbox', color: '107C10' },
   'Bitwarden.Bitwarden': { slug: 'bitwarden', color: '175DDC' },
   'Malwarebytes.Malwarebytes': { slug: 'malwarebytes', color: '0069B4' },
-  'Proton.ProtonVPN': { slug: 'protonvpn', color: '6D4AFF' }
+  'Proton.ProtonVPN': { slug: 'protonvpn', color: '6D4AFF' },
+  'Notion.Notion': { slug: 'notion', color: '000000' },
+  'Obsidian.Obsidian': { slug: 'obsidian', color: '7C3AED' },
+  'ONLYOFFICE.DesktopEditors': { slug: 'onlyoffice', color: 'FF6F3D' },
+  'LocalSend.LocalSend': { slug: 'localsend', color: '009688' },
+  'Tailscale.Tailscale': { slug: 'tailscale', color: '242424' },
+  'KDE.Krita': { slug: 'krita', color: '3BABFF' },
+  'Anysphere.Cursor': { slug: 'cursor', color: '000000' },
+  'Ollama.Ollama': { slug: 'ollama', color: '111827' },
+  'Cloudflare.Warp': { slug: 'cloudflare', color: 'F38020' },
+  'WireGuard.WireGuard': { slug: 'wireguard', color: '88171A' },
+  'Docker.DockerDesktop': { slug: 'docker', color: '2496ED' },
+  'Postman.Postman': { slug: 'postman', color: 'FF6C37' },
+  'MongoDB.Compass.Full': { slug: 'mongodb', color: '47A248' },
+  'Vivaldi.Vivaldi': { slug: 'vivaldi', color: 'EF3939' },
+  'Zen-Team.Zen-Browser': { slug: 'zenbrowser', color: 'F76F53' },
+  'TorProject.TorBrowser': { slug: 'torbrowser', color: '7D4698' },
+  'GitHub.GitHubDesktop': { slug: 'github', color: '181717' },
+  'SublimeHQ.SublimeText.4': { slug: 'sublimetext', color: 'FF9800' },
+  'JetBrains.Toolbox': { slug: 'jetbrains', color: '000000' },
+  'KDE.Kdenlive': { slug: 'kdenlive', color: '527EB2' },
+  'Gyan.FFmpeg': { slug: 'ffmpeg', color: '007808' },
+  'Microsoft.DotNet.DesktopRuntime.8': { slug: 'dotnet', color: '512BD4' },
+  'AutoHotkey.AutoHotkey': { slug: 'autohotkey', color: '334455' },
+  'OpenWhisperSystems.Signal': { slug: 'signal', color: '3A76F0' },
+  'HeroicGamesLauncher.HeroicGamesLauncher': { slug: 'heroicgameslauncher', color: '2B83C6' },
+  'KeePassXCTeam.KeePassXC': { slug: 'keepassxc', color: '6CAC4D' }
 };
 
 export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-14' }) => {
@@ -523,24 +537,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
         </svg>
       );
 
-    // Google Gemini
-    case 'Google.Gemini':
-      return (
-        <svg viewBox="0 0 100 100" className={className}>
-          <defs>
-            <linearGradient id="gemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#1BA1E2" />
-              <stop offset="50%" stopColor="#7B5EE3" />
-              <stop offset="100%" stopColor="#FA5B72" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M 50 10 C 50 32, 68 50, 90 50 C 68 50, 50 68, 50 90 C 50 68, 32 50, 10 50 C 32 50, 50 32, 50 10 Z"
-            fill="url(#gemGrad)"
-          />
-        </svg>
-      );
-
     // Claude
     case 'Anthropic.Claude':
       return (
@@ -553,7 +549,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
 
     // Microsoft Copilot
     case 'Microsoft.Copilot':
-    case '9NHT9RB2F4HD':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <defs>
@@ -572,7 +567,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
       );
 
     // Perplexity AI
-    case 'Perplexity.Perplexity':
     case 'Perplexity.Comet':
       return (
         <svg viewBox="0 0 100 100" className={className}>
@@ -601,7 +595,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
       );
 
     // MEGA
-    case 'Mega.MEGAsync':
+    case 'Mega.MEGASync':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <circle cx="50" cy="50" r="46" fill="#D9272E" />
@@ -610,7 +604,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
       );
 
     // AnyDesk
-    case 'AnyDeskSoftwareGmbH.AnyDesk':
+    case 'AnyDesk.AnyDesk':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <rect width="100" height="100" rx="22" fill="#EF243B" />
@@ -626,17 +620,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
           <circle cx="50" cy="50" r="46" fill="#0E80E5" />
           <circle cx="50" cy="50" r="30" fill="#FFFFFF" />
           <path d="M 36 50 L 64 50 M 42 42 L 34 50 L 42 58 M 58 42 L 66 50 L 58 58" stroke="#0E80E5" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </svg>
-      );
-
-    // RustDesk
-    case 'RustDesk.RustDesk':
-      return (
-        <svg viewBox="0 0 100 100" className={className}>
-          <rect width="100" height="100" rx="24" fill="#0E80E5" />
-          <path d="M 30 26 L 70 26 C 74 26 78 30 78 34 L 78 62 C 78 66 74 70 70 70 L 30 70 C 26 70 22 66 22 62 L 22 34 C 22 30 26 26 30 26 Z" fill="#FFFFFF" />
-          <path d="M 38 78 L 62 78 M 50 70 L 50 78" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
-          <circle cx="50" cy="48" r="10" fill="#F97316" />
         </svg>
       );
 
@@ -785,7 +768,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
       );
 
     // DBeaver
-    case 'dbeaver.dbeaver':
+    case 'DBeaver.DBeaver.Community':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <circle cx="50" cy="50" r="46" fill="#45322E" />
@@ -794,16 +777,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
           <circle cx="60" cy="52" r="4" fill="#FFFFFF" />
           <ellipse cx="50" cy="62" rx="6" ry="4" fill="#3E2723" />
           <rect x="46" y="66" width="8" height="8" rx="2" fill="#FFFFFF" />
-        </svg>
-      );
-
-    // FileZilla
-    case 'FileZilla.FileZilla':
-    case 'TimKosse.FileZilla.Client':
-      return (
-        <svg viewBox="0 0 100 100" className={className}>
-          <rect width="100" height="100" rx="22" fill="#BF0000" />
-          <text x="50" y="68" fill="#ffffff" fontSize="46" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">FZ</text>
         </svg>
       );
 
@@ -881,7 +854,6 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
 
     // Avro Keyboard
     case 'OmicronLab.Avro':
-    case 'OmicronLab.AvroKeyboard':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <circle cx="50" cy="50" r="46" fill="#059669" />
@@ -986,9 +958,8 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
         </svg>
       );
 
-    // Macrium Reflect
-    case 'Macrium.ReflectFree':
-    case 'Hasleo.HasleoBackupSuite':
+    // Hasleo Backup Suite
+    case 'Hasleo.BackupSuiteFree':
       return (
         <svg viewBox="0 0 100 100" className={className}>
           <rect width="100" height="100" rx="22" fill="#0078D4" />
@@ -1005,6 +976,220 @@ export const AppLogo: React.FC<AppLogoProps> = ({ id, name, className = 'w-14 h-
           <circle cx="50" cy="50" r="46" fill="#F97316" />
           <rect x="26" y="32" width="48" height="36" rx="6" fill="#FFFFFF" />
           <circle cx="50" cy="50" r="8" fill="#F97316" />
+        </svg>
+      );
+
+    // Slack
+    case 'SlackTechnologies.Slack':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#4A154B" />
+          <rect x="24" y="42" width="20" height="8" rx="4" fill="#36C5F0" />
+          <rect x="42" y="24" width="8" height="20" rx="4" fill="#2EB67D" />
+          <rect x="56" y="42" width="20" height="8" rx="4" fill="#2EB67D" />
+          <rect x="50" y="56" width="8" height="20" rx="4" fill="#ECB22E" />
+          <rect x="24" y="50" width="20" height="8" rx="4" fill="#E01E5A" />
+          <rect x="42" y="56" width="8" height="20" rx="4" fill="#E01E5A" />
+          <rect x="56" y="50" width="20" height="8" rx="4" fill="#ECB22E" />
+          <rect x="50" y="24" width="8" height="20" rx="4" fill="#36C5F0" />
+        </svg>
+      );
+
+    // Windows Terminal
+    case 'Microsoft.WindowsTerminal':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="20" fill="#1F2937" />
+          <rect x="14" y="20" width="72" height="14" rx="4" fill="#374151" />
+          <rect x="16" y="22" width="26" height="10" rx="3" fill="#4B5563" />
+          <path d="M 26 48 L 40 58 L 26 68" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <line x1="48" y1="68" x2="68" y2="68" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+      );
+
+    // PowerShell 7
+    case 'Microsoft.PowerShell':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="20" fill="#012456" />
+          <path d="M 26 36 L 46 50 L 26 64" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <line x1="50" y1="64" x2="72" y2="64" stroke="#60A5FA" strokeWidth="7" strokeLinecap="round" />
+        </svg>
+      );
+
+    // SumatraPDF
+    case 'SumatraPDF.SumatraPDF':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#FACC15" />
+          <rect x="24" y="18" width="52" height="64" rx="6" fill="#FFFFFF" stroke="#B45309" strokeWidth="4" />
+          <text x="50" y="60" fill="#DC2626" fontSize="22" fontWeight="900" textAnchor="middle" fontFamily="sans-serif">PDF</text>
+        </svg>
+      );
+
+    // Foxit PDF Reader
+    case 'Foxit.FoxitReader':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#FF6600" />
+          <polygon points="28,24 50,38 72,24 68,68 50,78 32,68" fill="#FFFFFF" />
+          <circle cx="42" cy="52" r="4" fill="#FF6600" />
+          <circle cx="58" cy="52" r="4" fill="#FF6600" />
+        </svg>
+      );
+
+    // Parsec
+    case 'Parsec.Parsec':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#6366F1" />
+          <path d="M 32 76 L 32 28 C 32 22 38 20 44 20 L 58 20 C 70 20 78 28 78 40 C 78 52 70 60 58 60 L 46 60 L 46 76 Z" fill="#FFFFFF" />
+          <circle cx="56" cy="40" r="9" fill="#EF4444" />
+        </svg>
+      );
+
+    // Paint.NET
+    case 'dotPDN.PaintDotNet':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#2563EB" />
+          <circle cx="50" cy="50" r="30" fill="#FFFFFF" />
+          <path d="M 32 68 L 68 32" stroke="#EF4444" strokeWidth="10" strokeLinecap="round" />
+          <circle cx="38" cy="38" r="7" fill="#FACC15" />
+          <circle cx="62" cy="62" r="7" fill="#22C55E" />
+        </svg>
+      );
+
+    // IrfanView
+    case 'IrfanSkiljan.IrfanView':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#DC2626" />
+          <circle cx="50" cy="50" r="24" fill="#FFFFFF" />
+          <circle cx="44" cy="46" r="5" fill="#18181B" />
+          <circle cx="56" cy="46" r="5" fill="#18181B" />
+          <path d="M 40 60 Q 50 68 60 60" stroke="#18181B" strokeWidth="4" fill="none" strokeLinecap="round" />
+        </svg>
+      );
+
+    // HWiNFO
+    case 'REALiX.HWiNFO':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#0369A1" />
+          <rect x="22" y="22" width="56" height="56" rx="8" fill="#0F172A" stroke="#38BDF8" strokeWidth="4" />
+          <text x="50" y="57" fill="#38BDF8" fontSize="20" fontWeight="900" textAnchor="middle" fontFamily="monospace">HWi</text>
+        </svg>
+      );
+
+    // MSI Afterburner
+    case 'Guru3D.Afterburner':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#18181B" />
+          <circle cx="50" cy="50" r="32" fill="none" stroke="#EF4444" strokeWidth="8" strokeDasharray="130 40" />
+          <polygon points="50,24 62,56 50,48 38,56" fill="#F97316" />
+        </svg>
+      );
+
+    // WizTree
+    case 'AntibodySoftware.WizTree':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#0F172A" />
+          <rect x="16" y="18" width="38" height="36" rx="4" fill="#3B82F6" />
+          <rect x="58" y="18" width="26" height="22" rx="4" fill="#10B981" />
+          <rect x="58" y="44" width="26" height="38" rx="4" fill="#F59E0B" />
+          <rect x="16" y="58" width="38" height="24" rx="4" fill="#EF4444" />
+        </svg>
+      );
+
+    // Revo Uninstaller
+    case 'RevoUninstaller.RevoUninstaller':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#0284C7" />
+          <rect x="26" y="28" width="48" height="44" rx="6" fill="#FFFFFF" />
+          <line x1="36" y1="38" x2="64" y2="62" stroke="#EF4444" strokeWidth="7" strokeLinecap="round" />
+          <line x1="64" y1="38" x2="36" y2="62" stroke="#EF4444" strokeWidth="7" strokeLinecap="round" />
+        </svg>
+      );
+
+    // yt-dlp
+    case 'yt-dlp.yt-dlp':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#DC2626" />
+          <path d="M 50 24 L 50 62 M 32 46 L 50 64 L 68 46" stroke="#FFFFFF" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <line x1="28" y1="76" x2="72" y2="76" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" />
+        </svg>
+      );
+
+    // HeidiSQL
+    case 'HeidiSQL.HeidiSQL':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <circle cx="50" cy="50" r="46" fill="#16A34A" />
+          <ellipse cx="50" cy="34" rx="24" ry="8" fill="#FFFFFF" />
+          <path d="M 26 34 L 26 66 C 26 72 74 72 74 66 L 74 34" fill="none" stroke="#FFFFFF" strokeWidth="6" />
+          <path d="M 26 50 C 26 56 74 56 74 50" fill="none" stroke="#FFFFFF" strokeWidth="5" />
+        </svg>
+      );
+
+    // MPC-HC
+    case 'clsid2.mpc-hc':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#1E293B" />
+          <polygon points="36,28 74,50 36,72" fill="#38BDF8" />
+        </svg>
+      );
+
+    // K-Lite Codec Pack
+    case 'CodecGuide.K-LiteCodecPack.Standard':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#0F766E" />
+          <text x="50" y="62" fill="#FFFFFF" fontSize="34" fontWeight="900" textAnchor="middle" fontFamily="sans-serif">K-L</text>
+        </svg>
+      );
+
+    // Greenshot
+    case 'Greenshot.Greenshot':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <circle cx="50" cy="50" r="46" fill="#16A34A" />
+          <rect x="24" y="28" width="52" height="44" rx="6" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeDasharray="10 6" />
+          <circle cx="50" cy="50" r="10" fill="#FFFFFF" />
+        </svg>
+      );
+
+    // GOG Galaxy
+    case 'GOG.Galaxy':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#7E22CE" />
+          <circle cx="50" cy="50" r="24" fill="none" stroke="#FFFFFF" strokeWidth="7" />
+          <circle cx="50" cy="50" r="9" fill="#FACC15" />
+        </svg>
+      );
+
+    // Playnite
+    case 'Playnite.Playnite':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <rect width="100" height="100" rx="22" fill="#F97316" />
+          <polygon points="34,26 74,50 34,74" fill="#FFFFFF" />
+        </svg>
+      );
+
+    // BleachBit
+    case 'BleachBit.BleachBit':
+      return (
+        <svg viewBox="0 0 100 100" className={className}>
+          <circle cx="50" cy="50" r="46" fill="#2563EB" />
+          <path d="M 34 62 L 66 30 L 72 36 L 40 68 Z" fill="#FFFFFF" />
+          <rect x="24" y="60" width="22" height="14" rx="4" fill="#FACC15" />
         </svg>
       );
 

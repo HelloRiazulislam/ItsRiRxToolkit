@@ -143,7 +143,7 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
 
   const oneLineCommand = generateOneLineCommand(selectedApps, tweaksToInclude);
 
-  const wingetAppsList = selectedAppObjects.filter((a) => a.source !== 'msstore' && a.id !== 'Google.Gemini');
+  const wingetAppsList = selectedAppObjects.filter((a) => a.source !== 'msstore');
   const msstoreAppsList = selectedAppObjects.filter((a) => a.source === 'msstore');
 
   const wingetJsonExport = JSON.stringify(
