@@ -89,6 +89,31 @@ const EMOTION_PROMPTS = {
     label: 'আনুষ্ঠানিক (Formal)',
     prompt: 'Speak in a dignified, respectful, formal standard Bangla (প্রমিত বাংলা) announcement tone.',
   },
+  documentary: {
+    label: 'ডকুমেন্টারি (Documentary)',
+    prompt:
+      'Narrate like a seasoned Bangla documentary narrator—deep, resonant, authoritative, thoughtful, and unhurried, letting each historical or scientific fact sink in.',
+  },
+  horror: {
+    label: 'ভৌতিক ও থ্রিলার (Horror Thriller)',
+    prompt:
+      'Narrate in an eerie, spine-chilling Bangla horror story style—hushed suspense, tense mysterious undertones, haunted pauses, and sudden subtle chills.',
+  },
+  motivational: {
+    label: 'মোটিভেশনাল (Motivational)',
+    prompt:
+      'Speak in a deeply inspiring, heartfelt, uplifting Bangla motivational speaker style—warm authority, soulful conviction, and encouraging pauses that move the listener.',
+  },
+  podcast: {
+    label: 'পডকাস্ট আলাপ (Podcast Host)',
+    prompt:
+      'Speak like an engaging modern Bangla podcast host—smooth, articulate, warm, relaxed, and effortlessly conversational as if speaking directly into a studio microphone.',
+  },
+  poetry: {
+    label: 'কবিতা আবৃত্তি (Poetry Recitation)',
+    prompt:
+      'Recite in an expressive, lyrical Bangla poetry (আবৃত্তি) style—melodic cadence, soft emotional depth, unhurried soulful pauses, and rhythmic grace.',
+  },
 };
 
 const ALLOWED_AUDIO_MIMES = new Set([
@@ -269,6 +294,10 @@ export default async function handler(req, res) {
       const speedVal = clamp(Number(body.speed), 0.6, 1.5, 1.0);
       const energyVal = clamp(Number(body.energy), 0, 100, 50);
       const exprVal = clamp(Number(body.expressiveness), 0, 100, 75);
+      const rawPaceFlow = typeof body.paceFlow === 'string' ? body.paceFlow.trim().toLowerCase() : 'smooth';
+      const paceFlow = ['unhurried', 'smooth', 'natural', 'crisp'].includes(rawPaceFlow)
+        ? rawPaceFlow
+        : 'smooth';
       const requestedMode = body.mode === 'clone' ? 'clone' : 'preset';
       const cloneDirective = sanitizeControlText(body.cloneStyleDirective, 400);
 
@@ -290,9 +319,41 @@ export default async function handler(req, res) {
       else if (exprVal >= 90)
         exprInstruction = 'highly dramatic, hyper-expressive, theatrical vocal inflection';
 
-      let paceInstruction = 'normal speaking pace';
-      if (speedVal < 0.9) paceInstruction = 'deliberate, slightly slower pace';
-      else if (speedVal > 1.15) paceInstruction = 'brisk, energetic, faster pace';
+      let paceInstruction = 'steady, natural, well-balanced Bangla speaking pace';
+      if (speedVal <= 0.72) {
+        paceInstruction =
+          'very slow, unhurried, deliberate pace (around 0.7x normal speed), lingering thoughtfully on important words';
+      } else if (speedVal <= 0.85) {
+        paceInstruction =
+          'slow, relaxed, unhurried pace (around 0.8x–0.85x speed), taking ample time on every clause with calm breathing room';
+      } else if (speedVal <= 0.95) {
+        paceInstruction =
+          'gentle, slightly unhurried conversational pace (around 0.9x speed) with comfortable breathing room';
+      } else if (speedVal <= 1.07) {
+        paceInstruction = 'steady, natural, well-balanced Bangla speaking pace';
+      } else if (speedVal <= 1.2) {
+        paceInstruction =
+          'brisk, fluent, engaging moderately fast pace (around 1.15x speed) with crisp pronunciation';
+      } else if (speedVal <= 1.35) {
+        paceInstruction =
+          'fast, energetic, punchy pace (around 1.3x speed) while keeping every Bangla syllable crystal clear';
+      } else {
+        paceInstruction =
+          'rapid, dynamic, high-tempo delivery (around 1.4x+ speed) without slurring any Bangla consonants';
+      }
+
+      let flowInstruction =
+        'Keep phrasing silky-smooth, seamless, and fluid from phrase to phrase with gentle transitions.';
+      if (paceFlow === 'unhurried') {
+        flowInstruction =
+          'Take your time unhurriedly: pause smoothly for a beat at commas (,) and take an unhurried breath pause after every sentence-ending দাঁড়ি (।), never rushing.';
+      } else if (paceFlow === 'natural') {
+        flowInstruction =
+          'Keep phrasing organic, human, and naturally paced with balanced pauses.';
+      } else if (paceFlow === 'crisp') {
+        flowInstruction =
+          'Keep transitions tight, crisp, and punchy with minimal dead air between sentences.';
+      }
 
       const styleParts =
         requestedMode === 'clone'
@@ -301,12 +362,12 @@ export default async function handler(req, res) {
               cloneDirective
                 ? `Emulate this exact speaker cadence and delivery style faithfully: ${cloneDirective}.`
                 : 'Speak naturally in the exact cloned speaker voice and rhythm.',
-              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}.`,
+              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}. ${flowInstruction}`,
             ]
           : [
               'Perform with authentic Bangladeshi Bangla pronunciation (প্রমিত বাংলা উচ্চারণ).',
               emotion.prompt,
-              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}.`,
+              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}. ${flowInstruction}`,
             ];
 
       const ttsModel = isCustomVoiceId ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts';

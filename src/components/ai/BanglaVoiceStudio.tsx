@@ -34,10 +34,28 @@ interface VoiceOption {
   tag: string;
 }
 
+type PaceFlow = 'unhurried' | 'smooth' | 'natural' | 'crisp';
+
+type DemoKey =
+  | 'mayajaal'
+  | 'news'
+  | 'story'
+  | 'ad'
+  | 'documentary'
+  | 'horror'
+  | 'motivational'
+  | 'podcast'
+  | 'poetry'
+  | 'shorts';
+
 interface DemoScript {
+  id: DemoKey;
+  badge: string;
+  hint: string;
   emotion: string;
   voice: string;
   speed: number;
+  paceFlow: PaceFlow;
   pitch: number;
   energy: number;
   expr: number;
@@ -49,6 +67,7 @@ interface HistoryItem {
   script: string;
   emotionLabel: string;
   voiceName: string;
+  generatedSpeed: number;
   audioBuffer: AudioBuffer;
 }
 
@@ -66,12 +85,17 @@ const EMOTIONS: EmotionOption[] = [
   { id: 'news', label: '📰 সংবাদ পাঠ (News Reading)' },
   { id: 'presentation', label: '🎙️ উপস্থাপনা (Presentation Tone)' },
   { id: 'explaining', label: '🎓 ব্যাখ্যামূলক (Explaining Tone)' },
+  { id: 'documentary', label: '🎬 ডকুমেন্টারি (Documentary)' },
+  { id: 'mayajaal', label: '🔮 মায়াজাল স্টাইল (Mayajaal Style)' },
+  { id: 'storytelling', label: '📖 গল্প বলা (Storytelling)' },
+  { id: 'horror', label: '👻 ভৌতিক ও থ্রিলার (Horror Thriller)' },
+  { id: 'motivational', label: '🔥 মোটিভেশনাল (Motivational)' },
+  { id: 'podcast', label: '🎙️ পডকাস্ট আলাপ (Podcast Host)' },
+  { id: 'poetry', label: '🪶 কবিতা আবৃত্তি (Poetry Recitation)' },
   { id: 'happy', label: '😊 সুখী (Happy)' },
   { id: 'sad', label: '😢 দুঃখিত (Sad)' },
   { id: 'angry', label: '😠 রাগান্বিত (Angry)' },
   { id: 'surprised', label: '😲 অবাক (Surprised)' },
-  { id: 'storytelling', label: '📖 গল্প বলা (Storytelling)' },
-  { id: 'mayajaal', label: '🔮 মায়াজাল স্টাইল (Mayajaal Style)' },
   { id: 'excited', label: '🎉 আনন্দিত (Excited)' },
   { id: 'whispering', label: '🤫 ফিসফিস (Whispering)' },
   { id: 'formal', label: '🏛️ আনুষ্ঠানিক (Formal)' },
@@ -88,44 +112,147 @@ const VOICES: VoiceOption[] = [
   { id: 'Orus', label: 'সাদমান — প্রামাণ্যচিত্র', gender: 'Male', tag: 'Male D' },
 ];
 
-const DEMO_SCRIPTS: Record<'mayajaal' | 'news' | 'story' | 'ad', DemoScript> = {
+const PACE_FLOW_OPTIONS: { id: PaceFlow; label: string; desc: string }[] = [
+  { id: 'unhurried', label: '⏳ সময় নিয়ে ও ধীরে', desc: 'বিরতি ও শ্বাস নিয়ে আরামসে' },
+  { id: 'smooth', label: '🌊 মসৃণ ও সাবলীল', desc: 'ঝাঁকুনিহীন স্মুথ প্রবাহ' },
+  { id: 'natural', label: '🎙️ স্বাভাবিক ছন্দ', desc: 'মানুষের স্বাভাবিক গতি' },
+  { id: 'crisp', label: '⚡ দ্রুত ও প্রাণবন্ত', desc: 'কম বিরতিতে টাইট ডেলিভারি' },
+];
+
+const DEMO_SCRIPTS: Record<DemoKey, DemoScript> = {
   mayajaal: {
+    id: 'mayajaal',
+    badge: '🔮 মায়াজাল স্টাইল',
+    hint: 'রহস্য ও রোমাঞ্চ (Charon · 1.05x)',
     emotion: 'mayajaal',
     voice: 'Charon',
     speed: 1.05,
+    paceFlow: 'smooth',
     pitch: -1,
     energy: 80,
     expr: 95,
     text: 'পৃথিবীর সবচেয়ে রহস্যময় জায়গাগুলোর মধ্যে বারমুডা ট্রায়াঙ্গেল অন্যতম। কিন্তু আপনি কি জানেন, আমাদের এই বাংলাতেই লুকিয়ে আছে এমন এক রহস্য, যার কোনো ব্যাখ্যা আজ পর্যন্ত বিজ্ঞানীরা খুঁজে পাননি! কী হয়েছিল সেই কালরাতে? চলুন জেনে নেওয়া যাক আজকের এই রোমাঞ্চকর পর্বে।',
   },
   news: {
+    id: 'news',
+    badge: '📰 ব্রেকিং নিউজ',
+    hint: 'টিভি সংবাদ (Kore · 1.0x)',
     emotion: 'news',
     voice: 'Kore',
     speed: 1.0,
+    paceFlow: 'crisp',
     pitch: 0,
     energy: 65,
     expr: 60,
     text: 'শিরোনামগুলোতে নজর রাখছি। দেশের তথ্যপ্রযুক্তি খাতে যুক্ত হলো এক নতুন মাইলফলক। এখন থেকে কৃত্রিম বুদ্ধিমত্তা বা এআই প্রযুক্তির মাধ্যমেই তৈরি করা যাবে সম্পূর্ণ প্রাকৃতিক ও আবেগপূর্ণ বাংলা ভয়েস ওভার।',
   },
   story: {
+    id: 'story',
+    badge: '📖 গল্প ও উপন্যাস',
+    hint: 'আবেগী গল্প (Leda · 0.90x)',
     emotion: 'storytelling',
     voice: 'Leda',
-    speed: 0.95,
+    speed: 0.9,
+    paceFlow: 'unhurried',
     pitch: 0,
     energy: 45,
     expr: 85,
     text: 'তখন শ্রাবণ মাসের শেষ। বাইরে ঝুম বৃষ্টি নামতেই পুরনো জমিদার বাড়ির কাঠের জানালাটা হঠাৎ ক্যাঁচ করে খুলে গেল। টেবিলের ওপর রাখা হারিকেনের আলোটা দপ করে নিভে যাওয়ার আগে নীলা স্পষ্ট দেখতে পেল—দেয়ালের আয়নায় দাঁড়িয়ে আছে অচেনা এক ছায়ামূর্তি!',
   },
   ad: {
+    id: 'ad',
+    badge: '📣 বিজ্ঞাপন',
+    hint: 'প্রোমো ও অফার (Puck · 1.10x)',
     emotion: 'excited',
     voice: 'Puck',
     speed: 1.1,
+    paceFlow: 'crisp',
     pitch: 1,
     energy: 90,
     expr: 90,
     text: 'কন্টেন্ট ক্রিয়েটরদের জন্য দারুণ সুখবর! আপনার ইউটিউব কিংবা ফেসবুক ভিডিওর জন্য প্রফেশনাল ভয়েস ওভার নিয়ে আর চিন্তা নেই। মাত্র এক ক্লিকেই তৈরি করুন স্টুডিও কোয়ালিটি বাংলা ভয়েস ওভার!',
   },
+  documentary: {
+    id: 'documentary',
+    badge: '🎬 ডকুমেন্টারি',
+    hint: 'গম্ভীর প্রামাণ্যচিত্র (Orus · 0.90x)',
+    emotion: 'documentary',
+    voice: 'Orus',
+    speed: 0.9,
+    paceFlow: 'unhurried',
+    pitch: -2,
+    energy: 60,
+    expr: 80,
+    text: 'হাজার বছরের প্রাচীন এই জনপদের প্রতিটি ইট-পাথরে জড়িয়ে আছে এক বিস্মৃত সভ্যতার গল্প। কালের স্রোতে বহু সাম্রাজ্য হারিয়ে গেলেও, নদীর তীরের এই নীরব ধ্বংসাবশেষ আজও বহন করে চলেছে মানুষের অদম্য সৃষ্টিশীলতার সাক্ষ্য।',
+  },
+  horror: {
+    id: 'horror',
+    badge: '👻 ভৌতিক থ্রিলার',
+    hint: 'রাতের রহস্য গল্প (Fenrir · 0.85x)',
+    emotion: 'horror',
+    voice: 'Fenrir',
+    speed: 0.85,
+    paceFlow: 'unhurried',
+    pitch: -3,
+    energy: 35,
+    expr: 95,
+    text: 'রাত ঠিক দুইটা বাজতেই ফাঁকা স্টেশনের প্ল্যাটফর্মে শীতল বাতাস বইতে শুরু করল। হঠাৎ কানের একদম কাছে কেউ যেন ফিসফিস করে ডাকল। পেছন ফিরে তাকাতেই দেখা গেল—কুয়াশার ভেতর দাঁড়িয়ে থাকা মানুষটার কোনো ছায়া নেই!',
+  },
+  motivational: {
+    id: 'motivational',
+    badge: '🔥 মোটিভেশনাল',
+    hint: 'অনুপ্রেরণা ও রিলস (Fenrir · 0.90x)',
+    emotion: 'motivational',
+    voice: 'Fenrir',
+    speed: 0.9,
+    paceFlow: 'unhurried',
+    pitch: -1,
+    energy: 75,
+    expr: 90,
+    text: 'জীবনের সবচেয়ে কঠিন সময়টাই আপনাকে সবচেয়ে শক্তিশালী করে গড়ে তোলে। আজ যে মানুষগুলো আপনার স্বপ্ন নিয়ে হাসছে, কাল তারাই আপনার সাফল্যের গল্প শুনতে অপেক্ষা করবে। তাই হাল ছাড়বেন না—নিজের ওপর বিশ্বাস রাখুন।',
+  },
+  podcast: {
+    id: 'podcast',
+    badge: '🎧 পডকাস্ট ও টেক',
+    hint: 'সাবলীল আড্ডা (Aoede · 0.95x)',
+    emotion: 'podcast',
+    voice: 'Aoede',
+    speed: 0.95,
+    paceFlow: 'smooth',
+    pitch: 0,
+    energy: 55,
+    expr: 75,
+    text: 'স্বাগতম আজকের নতুন পর্বে! প্রযুক্তির এই দ্রুত পরিবর্তনশীল সময়ে আমাদের দৈনন্দিন কাজগুলো কীভাবে আরও সহজ করা যায়, আজ আমরা তা নিয়েই সহজ ভাষায় কথা বলব। চলুন, চা-কফি নিয়ে আরাম করে শুরু করা যাক।',
+  },
+  poetry: {
+    id: 'poetry',
+    badge: '🪶 কবিতা আবৃত্তি',
+    hint: 'ধীরে ও আবেগী (Leda · 0.80x)',
+    emotion: 'poetry',
+    voice: 'Leda',
+    speed: 0.8,
+    paceFlow: 'unhurried',
+    pitch: -1,
+    energy: 35,
+    expr: 95,
+    text: 'আকাশের ওই নীল সীমানায় মেঘেরা যখন ঘর বাঁধে, তখন মনে পড়ে যায় ফেলে আসা বিকেলগুলোর কথা। সময় তো বয়ে যায় নদীর স্রোতের মতো, শুধু স্মৃতিগুলো থেকে যায় মনের গহীনে—চিরসবুজ হয়ে।',
+  },
+  shorts: {
+    id: 'shorts',
+    badge: '⚡ শর্টস / রিলস হুক',
+    hint: 'ভাইরাল ফ্যাক্ট (Zephyr · 1.15x)',
+    emotion: 'surprised',
+    voice: 'Zephyr',
+    speed: 1.15,
+    paceFlow: 'crisp',
+    pitch: 1,
+    energy: 90,
+    expr: 95,
+    text: 'থামুন! আপনি কি জানেন, আমাদের মস্তিষ্ক প্রতিদিন প্রায় সত্তর হাজারেরও বেশি চিন্তা তৈরি করে? এর মধ্যে নব্বই শতাংশই নাকি আমাদের অবচেতন মন থেকে আসে! অবিশ্বাস্য, তাই না?',
+  },
 };
+
+const DEMO_LIST: DemoScript[] = Object.values(DEMO_SCRIPTS);
 
 const DEFAULT_SCRIPT =
   'পৃথিবীর সবচেয়ে রহস্যময় জায়গাগুলোর মধ্যে বারমুডা ট্রায়াঙ্গেল অন্যতম। কিন্তু আপনি কি জানেন, আমাদের এই বাংলাতেই লুকিয়ে আছে এমন এক রহস্য, যার কোনো ব্যাখ্যা আজ পর্যন্ত বিজ্ঞানীরা খুঁজে পাননি! চলুন জেনে নেওয়া যাক।';
@@ -187,6 +314,94 @@ function pcmToWav(pcm16: Int16Array, sampleRate: number): Blob {
   targetBytes.set(pcmBytes);
 
   return new Blob([buffer], { type: 'audio/wav' });
+}
+
+// Pitch-preserving WSOLA time-stretching so adjusting speed keeps voice natural without chipmunk/slow-mo pitch shifts
+function timeStretchAudioBuffer(
+  ctx: BaseAudioContext,
+  sourceBuffer: AudioBuffer,
+  tempoFactor: number
+): AudioBuffer {
+  const safeTempo = Math.min(2.0, Math.max(0.5, tempoFactor));
+  if (Math.abs(safeTempo - 1.0) < 0.015) {
+    return sourceBuffer;
+  }
+
+  const sr = sourceBuffer.sampleRate;
+  const input = sourceBuffer.getChannelData(0);
+  const inLen = input.length;
+
+  const winSize = Math.max(512, Math.round(sr * 0.048) & ~1);
+  const hopOut = Math.floor(winSize / 2);
+  const seekRadius = Math.round(sr * 0.012);
+  const outLen = Math.max(winSize, Math.round(inLen / safeTempo));
+
+  if (inLen < winSize * 2) {
+    return sourceBuffer;
+  }
+
+  const hann = new Float32Array(winSize);
+  for (let i = 0; i < winSize; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / winSize));
+  }
+
+  const outData = new Float32Array(outLen);
+  const normWeight = new Float32Array(outLen);
+
+  // Copy first window smoothly
+  for (let i = 0; i < winSize && i < inLen && i < outLen; i++) {
+    outData[i] = input[i] * hann[i];
+    normWeight[i] = hann[i];
+  }
+
+  let outPos = hopOut;
+  let inPosExact = hopOut * safeTempo;
+  const maxInStart = inLen - winSize;
+
+  while (outPos + winSize <= outLen && inPosExact < maxInStart) {
+    const nominalIn = Math.round(inPosExact);
+    const searchStart = Math.max(0, nominalIn - seekRadius);
+    const searchEnd = Math.min(maxInStart, nominalIn + seekRadius);
+
+    // Overlap region of already synthesized output for similarity matching
+    let bestOffset = nominalIn;
+    let bestCorr = -Infinity;
+
+    for (let cand = searchStart; cand <= searchEnd; cand += 2) {
+      let dot = 0;
+      let energyIn = 0;
+      for (let j = 0; j < hopOut; j += 3) {
+        const refSample = outData[outPos + j];
+        const candSample = input[cand + j];
+        dot += refSample * candSample;
+        energyIn += candSample * candSample;
+      }
+      const normCorr = energyIn > 1e-8 ? dot / Math.sqrt(energyIn) : dot;
+      if (normCorr > bestCorr) {
+        bestCorr = normCorr;
+        bestOffset = cand;
+      }
+    }
+
+    for (let i = 0; i < winSize; i++) {
+      const w = hann[i];
+      outData[outPos + i] += input[bestOffset + i] * w;
+      normWeight[outPos + i] += w;
+    }
+
+    outPos += hopOut;
+    inPosExact += hopOut * safeTempo;
+  }
+
+  for (let i = 0; i < outLen; i++) {
+    if (normWeight[i] > 1e-4) {
+      outData[i] /= normWeight[i];
+    }
+  }
+
+  const outBuffer = ctx.createBuffer(1, outLen, sr);
+  outBuffer.copyToChannel(outData, 0);
+  return outBuffer;
 }
 
 function blobToBase64Data(blob: Blob): Promise<string> {
@@ -310,9 +525,11 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
 
   // Slider controls
   const [speed, setSpeed] = useState<number>(1.0);
+  const [paceFlow, setPaceFlow] = useState<PaceFlow>('smooth');
   const [pitch, setPitch] = useState<number>(0);
   const [energy, setEnergy] = useState<number>(50);
   const [expr, setExpr] = useState<number>(75);
+  const [activeDemoKey, setActiveDemoKey] = useState<DemoKey | null>(null);
   const [clonedDirective, setClonedDirective] = useState<string>('');
 
   // Status & loading states
@@ -348,6 +565,12 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
   const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const rawBufferRef = useRef<AudioBuffer | null>(null);
+  const generatedSpeedRef = useRef<number>(1.0);
+  const playbackMetaRef = useRef<{
+    ctxStart: number;
+    offset: number;
+    totalDuration: number;
+  }>({ ctxStart: 0, offset: 0, totalDuration: 0 });
   const lastSignatureRef = useRef<string>('');
   const animFrameRef = useRef<number | null>(null);
   const isPlayingRef = useRef<boolean>(false);
@@ -393,13 +616,26 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     };
   }, []);
 
-  // Live update speed & pitch during playback
+  // Live update pitch during playback without distorting speed
   useEffect(() => {
     if (sourceNodeRef.current && isPlayingRef.current) {
-      sourceNodeRef.current.playbackRate.value = speed;
       sourceNodeRef.current.detune.value = pitch * 100;
     }
-  }, [speed, pitch]);
+  }, [pitch]);
+
+  // Smoothly re-apply pitch-preserving time stretch when user changes speed mid-playback
+  useEffect(() => {
+    if (!isPlayingRef.current || !rawBufferRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (!isPlayingRef.current || !rawBufferRef.current || !audioCtxRef.current) return;
+      const meta = playbackMetaRef.current;
+      const elapsed = Math.max(0, audioCtxRef.current.currentTime - meta.ctxStart + meta.offset);
+      const progress = meta.totalDuration > 0 ? Math.min(0.96, elapsed / meta.totalDuration) : 0;
+      void playDecodedBuffer(rawBufferRef.current, generatedSpeedRef.current, progress);
+    }, 150);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speed]);
 
   const showBanner = (text: string, variant: 'info' | 'success' | 'error' | 'warn' = 'info') => {
     setStatusBanner({ text, variant });
@@ -437,7 +673,12 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     }
   };
 
-  const drawLiveWaveform = (audioCtx: AudioContext, startTime: number, totalDuration: number) => {
+  const drawLiveWaveform = (
+    audioCtx: AudioContext,
+    startTime: number,
+    startOffset: number,
+    totalDuration: number
+  ) => {
     const canvas = canvasRef.current;
     const analyser = analyserRef.current;
     if (!canvas || !analyser) return;
@@ -456,7 +697,10 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
       animFrameRef.current = requestAnimationFrame(renderFrame);
 
       analyser.getByteFrequencyData(dataArray);
-      const elapsed = Math.min(totalDuration, Math.max(0, audioCtx.currentTime - startTime));
+      const elapsed = Math.min(
+        totalDuration,
+        Math.max(0, audioCtx.currentTime - startTime + startOffset)
+      );
       setDurationLabel(`${formatSeconds(elapsed)} / ${formatSeconds(totalDuration)}`);
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -487,13 +731,20 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     renderFrame();
   };
 
-  const playDecodedBuffer = async (buffer: AudioBuffer) => {
+  const playDecodedBuffer = async (
+    buffer: AudioBuffer,
+    baseGeneratedSpeed = generatedSpeedRef.current,
+    startProgress = 0
+  ) => {
     stopAudioPlayback();
     const audioCtx = await getAudioContext();
 
+    const relativeTempo = Math.min(2.0, Math.max(0.5, speed / Math.max(0.5, baseGeneratedSpeed)));
+    const stretchedBuffer = timeStretchAudioBuffer(audioCtx, buffer, relativeTempo);
+
     const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = speed;
+    source.buffer = stretchedBuffer;
+    source.playbackRate.value = 1.0;
     source.detune.value = pitch * 100;
 
     const filterNode = audioCtx.createBiquadFilter();
@@ -517,8 +768,10 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     isPlayingRef.current = true;
     setIsPlaying(true);
 
+    const totalDuration = stretchedBuffer.duration;
+    const startOffset = Math.min(totalDuration * 0.96, Math.max(0, startProgress * totalDuration));
     const startTime = audioCtx.currentTime;
-    const effectiveDuration = buffer.duration / Math.max(0.25, speed);
+    playbackMetaRef.current = { ctxStart: startTime, offset: startOffset, totalDuration };
 
     source.onended = () => {
       if (sourceNodeRef.current === source) {
@@ -531,39 +784,75 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
       }
     };
 
-    source.start(0);
-    requestAnimationFrame(() => drawLiveWaveform(audioCtx, startTime, effectiveDuration));
+    source.start(0, startOffset);
+    requestAnimationFrame(() => drawLiveWaveform(audioCtx, startTime, startOffset, totalDuration));
   };
 
   const handleSelectEmotion = (emotion: EmotionOption) => {
     setSelectedEmotion(emotion);
     setEmotionOpen(false);
+    setActiveDemoKey(null);
     if (emotion.id === 'mayajaal') {
       setExpr(95);
       setEnergy(80);
+      setPaceFlow('smooth');
     } else if (emotion.id === 'whispering') {
       setEnergy(20);
+      setPaceFlow('unhurried');
+    } else if (emotion.id === 'documentary') {
+      setSpeed(0.9);
+      setPaceFlow('unhurried');
+      setEnergy(60);
+      setExpr(80);
+    } else if (emotion.id === 'horror') {
+      setSpeed(0.85);
+      setPaceFlow('unhurried');
+      setEnergy(35);
+      setExpr(95);
+    } else if (emotion.id === 'motivational') {
+      setSpeed(0.9);
+      setPaceFlow('unhurried');
+      setEnergy(75);
+      setExpr(90);
+    } else if (emotion.id === 'podcast') {
+      setSpeed(0.95);
+      setPaceFlow('smooth');
+      setEnergy(55);
+      setExpr(75);
+    } else if (emotion.id === 'poetry') {
+      setSpeed(0.8);
+      setPaceFlow('unhurried');
+      setEnergy(35);
+      setExpr(95);
     }
   };
 
-  const loadSampleScript = (key: 'mayajaal' | 'news' | 'story' | 'ad') => {
+  const loadSampleScript = (key: DemoKey) => {
     const sample = DEMO_SCRIPTS[key];
+    setVoiceMode('preset');
+    setActiveDemoKey(key);
     setScript(sample.text);
     const foundEmotion = EMOTIONS.find((e) => e.id === sample.emotion);
     if (foundEmotion) setSelectedEmotion(foundEmotion);
     setSelectedVoice(sample.voice);
     setSpeed(sample.speed);
+    setPaceFlow(sample.paceFlow);
     setPitch(sample.pitch);
     setEnergy(sample.energy);
     setExpr(sample.expr);
-    setStatusBanner(null);
+    setStatusBanner({
+      text: `${sample.badge} ডেমো লোড হয়েছে (${sample.hint}) — এখন "ভয়েস তৈরি করুন" চাপুন।`,
+      variant: 'info',
+    });
   };
 
   const resetSliders = () => {
     setSpeed(1.0);
+    setPaceFlow('smooth');
     setPitch(0);
     setEnergy(50);
     setExpr(75);
+    setActiveDemoKey(null);
     setClonedDirective('');
     setActiveCloneProfile(null);
     lastSignatureRef.current = '';
@@ -575,7 +864,7 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
       const voiceKey = activeCloneProfile?.customVoiceId || activeCloneProfile?.recommendedVoice || '';
       return `clone|${script.trim()}|${voiceKey}|${activeCloneProfile?.speed || 1}|${activeCloneProfile?.energy || 50}|${activeCloneProfile?.expressiveness || 75}|${activeCloneProfile?.styleDirective || ''}`;
     }
-    return `preset|${script.trim()}|${selectedVoice}|${selectedEmotion.id}|${energy}|${expr}`;
+    return `preset|${script.trim()}|${selectedVoice}|${selectedEmotion.id}|${speed.toFixed(2)}|${paceFlow}|${energy}|${expr}`;
   };
 
   const decodeServerAudioToBuffer = async (
@@ -630,7 +919,7 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
 
     const signature = buildSignature();
     if (rawBufferRef.current && lastSignatureRef.current === signature) {
-      await playDecodedBuffer(rawBufferRef.current);
+      await playDecodedBuffer(rawBufferRef.current, generatedSpeedRef.current);
       return;
     }
 
@@ -640,6 +929,8 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
 
     const cloneVoiceId =
       activeCloneProfile?.customVoiceId || activeCloneProfile?.recommendedVoice || 'Charon';
+    const requestSpeed =
+      voiceMode === 'clone' && activeCloneProfile ? activeCloneProfile.speed : speed;
 
     const payload =
       voiceMode === 'clone' && activeCloneProfile
@@ -648,7 +939,8 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
             script: trimmed,
             voiceName: cloneVoiceId,
             emotionId: 'auto',
-            speed: activeCloneProfile.speed,
+            speed: requestSpeed,
+            paceFlow,
             energy: activeCloneProfile.energy,
             expressiveness: activeCloneProfile.expressiveness,
             cloneStyleDirective: activeCloneProfile.styleDirective,
@@ -658,7 +950,8 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
             script: trimmed,
             voiceName: selectedVoice,
             emotionId: selectedEmotion.id,
-            speed,
+            speed: requestSpeed,
+            paceFlow,
             energy,
             expressiveness: expr,
             cloneStyleDirective: '',
@@ -682,6 +975,7 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
       );
 
       rawBufferRef.current = decoded;
+      generatedSpeedRef.current = requestSpeed;
       lastSignatureRef.current = signature;
       setHasAudio(true);
 
@@ -712,13 +1006,14 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
             emotionLabel:
               voiceMode === 'clone' ? 'ক্লোন ভয়েস (Cloned)' : selectedEmotion.label,
             voiceName: voiceLabelFull,
+            generatedSpeed: requestSpeed,
             audioBuffer: decoded,
           },
           ...prev,
         ].slice(0, 6)
       );
 
-      await playDecodedBuffer(decoded);
+      await playDecodedBuffer(decoded, requestSpeed);
       onNotify?.('Bangla voiceover generated!');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ভয়েস তৈরি করতে সমস্যা হয়েছে।';
@@ -733,14 +1028,19 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     if (!buffer) return;
 
     try {
+      const audioCtx = await getAudioContext();
+      const relativeTempo = Math.min(
+        2.0,
+        Math.max(0.5, speed / Math.max(0.5, generatedSpeedRef.current))
+      );
       const detuneFactor = Math.pow(2, (pitch * 100) / 1200);
-      const effectiveRate = Math.max(0.25, speed * detuneFactor);
-      const outputLength = Math.max(1, Math.floor(buffer.length / effectiveRate));
+      const stretchedBuffer = timeStretchAudioBuffer(audioCtx, buffer, relativeTempo);
+      const outputLength = Math.max(1, Math.floor(stretchedBuffer.length / detuneFactor));
 
       const offlineCtx = new OfflineAudioContext(1, outputLength, buffer.sampleRate);
       const source = offlineCtx.createBufferSource();
-      source.buffer = buffer;
-      source.playbackRate.value = speed;
+      source.buffer = stretchedBuffer;
+      source.playbackRate.value = 1.0;
       source.detune.value = pitch * 100;
 
       const filterNode = offlineCtx.createBiquadFilter();
@@ -841,7 +1141,10 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
     if (VOICES.some((v) => v.id === parsed.recommendedVoice)) {
       setSelectedVoice(parsed.recommendedVoice);
     }
-    if (typeof parsed.speed === 'number') setSpeed(parsed.speed);
+    if (typeof parsed.speed === 'number') {
+      setSpeed(parsed.speed);
+      setPaceFlow(parsed.speed < 0.92 ? 'unhurried' : parsed.speed > 1.12 ? 'crisp' : 'smooth');
+    }
     if (typeof parsed.pitch === 'number') setPitch(parsed.pitch);
     if (typeof parsed.energy === 'number') setEnergy(parsed.energy);
     if (typeof parsed.expressiveness === 'number') setExpr(parsed.expressiveness);
@@ -1051,21 +1354,33 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
 
   const playHistoryItem = async (item: HistoryItem) => {
     rawBufferRef.current = item.audioBuffer;
+    generatedSpeedRef.current = item.generatedSpeed;
     setHasAudio(true);
     setActiveVoiceMeta(
       `${item.voiceName} • ${item.emotionLabel.split('(')[0].trim()}`
     );
-    await playDecodedBuffer(item.audioBuffer);
+    await playDecodedBuffer(item.audioBuffer, item.generatedSpeed);
   };
 
   // Dynamic slider badges
   const speedBadge =
-    speed < 0.9 ? `Slow (${speed}x)` : speed > 1.1 ? `Fast (${speed}x)` : speed !== 1.0 ? `${speed}x` : 'Normal';
+    speed <= 0.75
+      ? `অনেক ধীরে (${speed}x)`
+      : speed <= 0.9
+      ? `সময় নিয়ে (${speed}x)`
+      : speed < 1.0
+      ? `একটু ধীরে (${speed}x)`
+      : speed === 1.0
+      ? 'স্বাভাবিক (1.0x)'
+      : speed <= 1.15
+      ? `একটু দ্রুত (${speed}x)`
+      : `দ্রুত (${speed}x)`;
   const pitchBadge =
     pitch < -1 ? `Deep (${pitch})` : pitch > 1 ? `High (+${pitch})` : pitch !== 0 ? (pitch > 0 ? `+${pitch}` : `${pitch}`) : 'Normal';
   const energyBadge = energy < 35 ? 'Soft' : energy > 70 ? 'High' : 'Normal';
   const exprBadge =
     expr < 35 ? 'Calm' : expr >= 90 ? 'Dramatic' : expr >= 65 ? 'Expressive' : 'Normal';
+  const isSignatureSynced = hasAudio && lastSignatureRef.current === buildSignature();
 
   // Reusable glass surface helpers matching the rest of the site
   const cardCls = isDark
@@ -1114,7 +1429,7 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
                   Bangla Voice Studio
                 </h2>
                 <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                  ১৪টি ইমোশন ও ৮টি প্রাকৃতিক বাংলা কণ্ঠে প্রফেশনাল ভয়েসওভার
+                  {toBanglaDigits(EMOTIONS.length)}টি ইমোশন ও {toBanglaDigits(VOICES.length)}টি প্রাকৃতিক বাংলা কণ্ঠে প্রফেশনাল ভয়েসওভার
                 </p>
               </div>
             </div>
@@ -1192,32 +1507,37 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
             </button>
           </div>
 
-          {/* Preset Demo Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`text-xs font-semibold mr-1 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-              ডেমো:
-            </span>
-            {(
-              [
-                { id: 'mayajaal', label: '🔮 মায়াজাল স্টাইল' },
-                { id: 'news', label: '📰 ব্রেকিং নিউজ' },
-                { id: 'story', label: '📖 রহস্যময় গল্প' },
-                { id: 'ad', label: '🎉 বিজ্ঞাপন' },
-              ] as const
-            ).map((demo) => (
-              <button
-                key={demo.id}
-                type="button"
-                onClick={() => loadSampleScript(demo.id)}
-                className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all cursor-pointer ${
-                  isDark
-                    ? 'bg-zinc-800/80 border-zinc-700 text-zinc-200 hover:border-amber-500/60 hover:text-amber-300'
-                    : 'bg-slate-100/90 border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800'
-                }`}
-              >
-                {demo.label}
-              </button>
-            ))}
+          {/* Preset Demo Pills (Auto-configures Emotion, Voice, Speed, Reading Flow & Tone) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-xs font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                স্টাইল ডেমো (এক ক্লিকে সেরা সেটিংস অটো সিলেক্ট হবে):
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {DEMO_LIST.map((demo) => {
+                const isActiveDemo = activeDemoKey === demo.id;
+                return (
+                  <button
+                    key={demo.id}
+                    type="button"
+                    title={demo.hint}
+                    onClick={() => loadSampleScript(demo.id)}
+                    className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-all cursor-pointer ${
+                      isActiveDemo
+                        ? isDark
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-sm'
+                          : 'bg-amber-100 border-amber-400 text-amber-900 shadow-sm'
+                        : isDark
+                        ? 'bg-zinc-800/80 border-zinc-700 text-zinc-200 hover:border-amber-500/60 hover:text-amber-300'
+                        : 'bg-slate-100/90 border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800'
+                    }`}
+                  >
+                    {demo.badge}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Main Script Textarea */}
@@ -1378,93 +1698,160 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
                 </div>
 
                 {activeTab === 'tweaks' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 pt-1">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold">গতি (Speed)</span>
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                            isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {speedBadge}
+                  <div className="space-y-4 pt-1">
+                    {/* Reading Flow / Pacing Style Selector */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">পড়ার ছন্দ ও বিরতি (Reading Flow)</span>
+                        <span className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+                          {PACE_FLOW_OPTIONS.find((f) => f.id === paceFlow)?.desc}
                         </span>
                       </div>
-                      <input
-                        type="range"
-                        min={0.6}
-                        max={1.5}
-                        step={0.05}
-                        value={speed}
-                        onChange={(e) => setSpeed(parseFloat(e.target.value))}
-                        className="studio-slider"
-                      />
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {PACE_FLOW_OPTIONS.map((flow) => {
+                          const active = paceFlow === flow.id;
+                          return (
+                            <button
+                              key={flow.id}
+                              type="button"
+                              onClick={() => setPaceFlow(flow.id)}
+                              className={`px-2.5 py-2 rounded-xl border text-[11px] font-semibold text-center transition-all cursor-pointer ${
+                                active
+                                  ? isDark
+                                    ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-sm'
+                                    : 'bg-amber-100 border-amber-400 text-amber-900 shadow-sm'
+                                  : isDark
+                                  ? 'bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:border-amber-300'
+                              }`}
+                            >
+                              {flow.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold">পিচ (Pitch)</span>
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                            isDark ? 'bg-cyan-500/15 text-cyan-300' : 'bg-cyan-100 text-cyan-800'
-                          }`}
-                        >
-                          {pitchBadge}
-                        </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold">গতি (Speed)</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                              isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {speedBadge}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.6}
+                          max={1.5}
+                          step={0.05}
+                          value={speed}
+                          onChange={(e) => setSpeed(parseFloat(e.target.value))}
+                          className="studio-slider"
+                        />
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {[
+                            { val: 0.75, label: 'ধীরে ০.৭৫x', flow: 'unhurried' as PaceFlow },
+                            { val: 0.85, label: 'সময় নিয়ে ০.৮৫x', flow: 'unhurried' as PaceFlow },
+                            { val: 1.0, label: 'স্বাভাবিক ১.০x', flow: 'smooth' as PaceFlow },
+                            { val: 1.15, label: 'দ্রুত ১.১৫x', flow: 'crisp' as PaceFlow },
+                            { val: 1.3, label: 'ফাস্ট ১.৩x', flow: 'crisp' as PaceFlow },
+                          ].map((p) => {
+                            const selected = Math.abs(speed - p.val) < 0.01;
+                            return (
+                              <button
+                                key={p.val}
+                                type="button"
+                                onClick={() => {
+                                  setSpeed(p.val);
+                                  setPaceFlow(p.flow);
+                                }}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer ${
+                                  selected
+                                    ? isDark
+                                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                                      : 'bg-slate-900 text-white border-slate-900'
+                                    : isDark
+                                    ? 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                                    : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <input
-                        type="range"
-                        min={-6}
-                        max={6}
-                        step={1}
-                        value={pitch}
-                        onChange={(e) => setPitch(parseInt(e.target.value, 10))}
-                        className="studio-slider"
-                      />
-                    </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold">শক্তি (Energy)</span>
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                            isDark ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {energyBadge}
-                        </span>
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold">পিচ (Pitch)</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                              isDark ? 'bg-cyan-500/15 text-cyan-300' : 'bg-cyan-100 text-cyan-800'
+                            }`}
+                          >
+                            {pitchBadge}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-6}
+                          max={6}
+                          step={1}
+                          value={pitch}
+                          onChange={(e) => setPitch(parseInt(e.target.value, 10))}
+                          className="studio-slider"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={energy}
-                        onChange={(e) => setEnergy(parseInt(e.target.value, 10))}
-                        className="studio-slider"
-                      />
-                    </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold">অভিব্যক্তি (Expression)</span>
-                        <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                            isDark ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-100 text-violet-800'
-                          }`}
-                        >
-                          {exprBadge}
-                        </span>
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold">শক্তি (Energy)</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                              isDark ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {energyBadge}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={energy}
+                          onChange={(e) => setEnergy(parseInt(e.target.value, 10))}
+                          className="studio-slider"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={expr}
-                        onChange={(e) => setExpr(parseInt(e.target.value, 10))}
-                        className="studio-slider"
-                      />
+
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold">অভিব্যক্তি (Expression)</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                              isDark ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-100 text-violet-800'
+                            }`}
+                          >
+                            {exprBadge}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={expr}
+                          onChange={(e) => setExpr(parseInt(e.target.value, 10))}
+                          className="studio-slider"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1728,12 +2115,12 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
             {hasAudio && (
               <div className="flex items-center justify-between text-[11px]">
                 <span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>
-                  রিয়েল-টাইম স্পিড ও পিচ টিউনিং সক্রিয়
+                  পিচ-অক্ষুণ্ণ স্পিড ও টিউনিং সক্রিয় ({speedBadge})
                 </span>
                 <button
                   type="button"
                   onClick={() => {
-                    if (rawBufferRef.current) void playDecodedBuffer(rawBufferRef.current);
+                    if (rawBufferRef.current) void playDecodedBuffer(rawBufferRef.current, generatedSpeedRef.current);
                   }}
                   className={`font-semibold hover:underline cursor-pointer ${
                     isDark ? 'text-emerald-400' : 'text-emerald-600'
@@ -1767,9 +2154,13 @@ export const BanglaVoiceStudio: React.FC<BanglaVoiceStudioProps> = ({
                     <Play className="w-4 h-4 fill-current" />
                     <span>
                       {voiceMode === 'clone'
-                        ? 'ক্লোন ভয়েস তৈরি করুন'
-                        : hasAudio
+                        ? isSignatureSynced
+                          ? 'প্লে করুন'
+                          : 'ক্লোন ভয়েস তৈরি করুন'
+                        : isSignatureSynced
                         ? 'প্লে করুন'
+                        : hasAudio
+                        ? 'নতুন সেটিংসে তৈরি করুন'
                         : 'ভয়েস তৈরি করুন'}
                     </span>
                   </>
