@@ -19,7 +19,7 @@ import {
   Video
 } from 'lucide-react';
 import { SoftwareInstallerTab } from './components/SoftwareInstallerTab';
-import { SystemTweaksTab } from './components/SystemTweaksTab';
+import { AIToolsHub } from './components/AIToolsHub';
 import { InstallScreen } from './components/InstallScreen';
 import { PowerToolsTab } from './components/PowerToolsTab';
 import { HardwareTesterLab } from './components/HardwareTesterLab';
@@ -28,13 +28,13 @@ import {
   generateBatchInstaller,
   triggerFileDownload
 } from './utils/scriptGenerator';
-import { SOFTWARE_APPS, SYSTEM_TWEAKS } from './data/toolkitCatalog';
+import { SOFTWARE_APPS } from './data/toolkitCatalog';
 
-type ModuleTab = 'apps' | 'tweaks' | 'tools' | 'tester' | 'downloader' | 'install';
+type ModuleTab = 'apps' | 'ai-tools' | 'tools' | 'tester' | 'downloader' | 'install';
 
 const MODULE_PATH_MAP: Record<ModuleTab, string> = {
   apps: '/software',
-  tweaks: '/tweaks',
+  'ai-tools': '/ai-tools',
   tools: '/fix-center',
   tester: '/tester-lab',
   downloader: '/downloader',
@@ -51,9 +51,13 @@ function resolveTabFromLocation(pathname: string, hash: string): ModuleTab {
     case 'apps':
     case 'store':
       return 'apps';
+    case 'ai-tools':
+    case 'ai':
+    case 'voice':
+    case 'bangla-voice':
     case 'tweaks':
     case 'system-tweaks':
-      return 'tweaks';
+      return 'ai-tools';
     case 'fix-center':
     case 'fixes':
     case 'tools':
@@ -114,7 +118,8 @@ export default function App() {
       const initialTab = resolveTabFromLocation(window.location.pathname, window.location.hash);
       setActiveTab(initialTab);
       const canonicalPath = MODULE_PATH_MAP[initialTab];
-      if (window.location.pathname === '/' && !window.location.hash) {
+      const currentPath = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+      if ((currentPath === '/' && !window.location.hash) || currentPath === '/tweaks' || currentPath === '/system-tweaks') {
         window.history.replaceState({ tab: initialTab }, '', `${canonicalPath}${window.location.search}`);
       }
 
@@ -541,30 +546,21 @@ exit`;
               </a>
 
               <a
-                href={MODULE_PATH_MAP.tweaks}
+                href={MODULE_PATH_MAP['ai-tools']}
                 onClick={(e) => {
                   e.preventDefault();
-                  navigateToTab('tweaks');
+                  navigateToTab('ai-tools');
                 }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'tweaks'
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                  activeTab === 'ai-tools'
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-sm'
                     : isDark
                     ? 'text-zinc-400 hover:text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Zap className="w-4 h-4" />
-                <span>System Tweaks</span>
-                {selectedTweaks.length > 0 && (
-                  <span
-                    className={`text-[11px] px-1.5 py-0.2 rounded-full font-medium ${
-                      activeTab === 'tweaks' ? 'bg-white/20 text-white' : 'bg-emerald-500 text-white'
-                    }`}
-                  >
-                    {selectedTweaks.length}
-                  </span>
-                )}
+                <Sparkles className="w-4 h-4" />
+                <span>AI Tools</span>
               </a>
 
               <a
@@ -601,11 +597,6 @@ exit`;
               >
                 <Keyboard className="w-4 h-4" />
                 <span>Tester Lab</span>
-                <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded-md ${
-                  activeTab === 'tester' ? 'bg-white/25 text-white' : isDark ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/60' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                }`}>
-                  Live
-                </span>
               </a>
 
               <a
@@ -646,8 +637,8 @@ exit`;
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6 relative z-10 pb-20 md:pb-8">
-        {/* Instant Remote PowerShell Endpoint Hero Strip - Hidden in Install, Tester, Downloader & Fix Center modes */}
-        {activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'tools' && activeTab !== 'downloader' && (
+        {/* Instant Remote PowerShell Endpoint Hero Strip - Hidden in Install, Tester, Downloader, Fix Center & AI Tools modes */}
+        {activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'tools' && activeTab !== 'downloader' && activeTab !== 'ai-tools' && (
           <section
             className={`rounded-3xl p-5 md:p-6 backdrop-blur-2xl transition-all duration-300 relative overflow-hidden border ${
               isDark
@@ -815,13 +806,10 @@ exit`;
           />
         )}
 
-        {/* Tab 2: System Tweaks */}
-        {activeTab === 'tweaks' && (
-          <SystemTweaksTab
-            selectedTweaks={selectedTweaks}
-            setSelectedTweaks={setSelectedTweaks}
+        {/* Tab 2: Extensible AI Tools Hub */}
+        {activeTab === 'ai-tools' && (
+          <AIToolsHub
             onNotify={showToast}
-            onNavigateToInstall={() => navigateToTab('install')}
             isDark={isDark}
           />
         )}
@@ -859,18 +847,21 @@ exit`;
             setSelectedTweaks={setSelectedTweaks}
             onNotify={showToast}
             onNavigateToApps={() => navigateToTab('apps')}
-            onNavigateToTweaks={() => navigateToTab('tweaks')}
+            onNavigateToTweaks={() => navigateToTab('ai-tools')}
+            showTweaksLink={false}
             isDark={isDark}
           />
         )}
 
-        {/* Combined Setup Floating Bar if items are selected and not already in install, tester, or downloader screen */}
-        {totalSelectedCount > 0 && activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'downloader' && (
+        {/* Combined Setup Floating Bar if items are selected and not already in install, tester, downloader, or ai-tools screen */}
+        {totalSelectedCount > 0 && activeTab !== 'install' && activeTab !== 'tester' && activeTab !== 'downloader' && activeTab !== 'ai-tools' && (
           <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-auto max-w-xl bg-slate-900/95 dark:bg-zinc-900/95 border border-purple-500/80 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3 backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-5 duration-200">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-400 animate-ping" />
               <span className="text-xs font-bold text-purple-200">
-                {selectedApps.length} Apps + {selectedTweaks.length} Tweaks
+                {selectedTweaks.length > 0
+                  ? `${selectedApps.length} Apps + ${selectedTweaks.length} Tweaks`
+                  : `${selectedApps.length} ${selectedApps.length === 1 ? 'App' : 'Apps'} Selected`}
               </span>
             </div>
 
@@ -993,33 +984,26 @@ exit`;
             </span>
           </a>
 
-          {/* 2. System Tweaks */}
+          {/* 2. AI Tools */}
           <a
-            href={MODULE_PATH_MAP.tweaks}
+            href={MODULE_PATH_MAP['ai-tools']}
             onClick={(e) => {
               e.preventDefault();
-              navigateToTab('tweaks');
+              navigateToTab('ai-tools');
             }}
             className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer relative min-h-[48px] ${
-              activeTab === 'tweaks'
+              activeTab === 'ai-tools'
                 ? isDark
-                  ? 'text-emerald-400 bg-emerald-950/40 font-bold'
-                  : 'text-emerald-700 bg-emerald-50 font-bold'
+                  ? 'text-amber-400 bg-amber-950/40 font-bold'
+                  : 'text-amber-700 bg-amber-50 font-bold'
                 : isDark
                 ? 'text-zinc-400 hover:text-zinc-200'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <div className="relative">
-              <Zap className="w-5 h-5" />
-              {selectedTweaks.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {selectedTweaks.length}
-                </span>
-              )}
-            </div>
+            <Sparkles className="w-5 h-5" />
             <span className="text-[10px] mt-1 leading-none tracking-tight truncate max-w-full">
-              Tweaks
+              AI Tools
             </span>
           </a>
 

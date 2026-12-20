@@ -35,6 +35,7 @@ interface InstallScreenProps {
   onNotify: (msg: string) => void;
   onNavigateToApps: () => void;
   onNavigateToTweaks: () => void;
+  showTweaksLink?: boolean;
   isDark?: boolean;
 }
 
@@ -48,6 +49,7 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
   onNotify,
   onNavigateToApps,
   onNavigateToTweaks,
+  showTweaksLink = true,
   isDark = false
 }) => {
   const [format, setFormat] = useState<InstallFormat>('installer');
@@ -230,7 +232,9 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
         </div>
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight mb-2">No Applications Selected</h2>
         <p className={`text-xs sm:text-sm max-w-md mx-auto mb-6 ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-          Select the software applications and system performance tweaks you want to install on your PC, then come back here to generate your customized installer.
+          {showTweaksLink
+            ? 'Select the software applications and system performance tweaks you want to install on your PC, then come back here to generate your customized installer.'
+            : 'Select the software applications you want to install on your PC, then come back here to generate your customized installer.'}
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
           <button
@@ -239,16 +243,18 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
           >
             <Plus className="w-4 h-4" /> Browse Software Store
           </button>
-          <button
-            onClick={onNavigateToTweaks}
-            className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-full font-semibold text-sm border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
-              isDark
-                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
-                : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
-            }`}
-          >
-            <Zap className="w-4 h-4 text-emerald-500" /> Browse System Tweaks
-          </button>
+          {showTweaksLink && (
+            <button
+              onClick={onNavigateToTweaks}
+              className={`w-full sm:w-auto justify-center px-5 py-2.5 rounded-full font-semibold text-sm border transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
+                isDark
+                  ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border-zinc-700'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+              }`}
+            >
+              <Zap className="w-4 h-4 text-emerald-500" /> Browse System Tweaks
+            </button>
+          )}
         </div>
       </div>
     );
@@ -638,12 +644,14 @@ export const InstallScreen: React.FC<InstallScreenProps> = ({
               Selected System Tweaks ({selectedTweakObjects.length})
             </h2>
             <div className="flex items-center gap-3">
-              <button
-                onClick={onNavigateToTweaks}
-                className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" /> Add more tweaks
-              </button>
+              {showTweaksLink && (
+                <button
+                  onClick={onNavigateToTweaks}
+                  className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" /> Add more tweaks
+                </button>
+              )}
               <button
                 onClick={() => setSelectedTweaks([])}
                 className="text-xs text-rose-500 hover:underline cursor-pointer"

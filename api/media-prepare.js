@@ -239,6 +239,50 @@ async function pollTubeApiConversion(statusUrl) {
   }
 }
 
+function isAudioMimeOrUrl(contentType, targetUrl) {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.startsWith('video/')) return false;
+  if (ct.startsWith('audio/')) return true;
+  if (ct.includes('octet-stream') || !ct) {
+    return /\.(mp3|m4a|aac|ogg|opus|wav)(\?|$)/i.test(targetUrl);
+  }
+  return false;
+}
+
+async function findCliptoAudioUrl(sourceUrl) {
+  try {
+    const resp = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Referer: 'https://www.clipto.com/',
+      },
+      body: JSON.stringify({ url: sourceUrl }),
+      signal: AbortSignal.timeout(8500),
+    });
+    if (!resp.ok) return null;
+    const d = await resp.json();
+    if (!d?.success || !Array.isArray(d.medias)) return null;
+    const audio = d.medias.find((m) => {
+      if (!m?.url || !String(m.url).startsWith('http')) return false;
+      const extLower = String(m.extension || '').toLowerCase();
+      const qLower = String(m.quality || '').toLowerCase();
+      return (
+        m.type === 'audio' ||
+        Boolean(m.is_audio) ||
+        extLower === 'mp3' ||
+        extLower === 'm4a' ||
+        qLower.includes('audio')
+      );
+    });
+    return audio?.url || null;
+  } catch {
+    return null;
+  }
+}
+
 async function probeDirectStream(targetUrl, referer) {
   try {
     const parsed = validatePublicMediaUrl(targetUrl);
@@ -267,9 +311,9 @@ async function probeDirectStream(targetUrl, referer) {
       if (cl > 1024) totalLen = cl;
     }
     await resp.body?.cancel().catch(() => {});
-    return { ok, contentLength: totalLen };
+    return { ok, contentLength: totalLen, contentType: ct };
   } catch {
-    return { ok: false, contentLength: null };
+    return { ok: false, contentLength: null, contentType: '' };
   }
 }
 
@@ -313,10 +357,12 @@ export default async function handler(req, res) {
     const parsedSource = validatePublicMediaUrl(rawUrl || directUrl).toString();
     const platform = detectPlatform(parsedSource);
 
+    const wantsAudio = ext === 'mp3' || mode === 'audio';
+
     if (directUrl) {
       const parsedDirect = validatePublicMediaUrl(directUrl).toString();
       const probed = await probeDirectStream(parsedDirect, parsedSource);
-      if (probed.ok) {
+      if (probed.ok && (!wantsAudio || isAudioMimeOrUrl(probed.contentType, parsedDirect))) {
         return res.status(200).json({
           status: 'completed',
           progress: 100,
@@ -326,8 +372,23 @@ export default async function handler(req, res) {
       }
     }
 
+    if (wantsAudio && platform !== 'youtube') {
+      const cliptoAudioUrl = await findCliptoAudioUrl(parsedSource);
+      if (cliptoAudioUrl) {
+        const probedAudio = await probeDirectStream(cliptoAudioUrl, parsedSource);
+        if (probedAudio.ok && isAudioMimeOrUrl(probedAudio.contentType, cliptoAudioUrl)) {
+          return res.status(200).json({
+            status: 'completed',
+            progress: 100,
+            preparedUrl: cliptoAudioUrl,
+            sizeBytes: probedAudio.contentLength,
+          });
+        }
+      }
+    }
+
     if (platform === 'youtube') {
-      const format = ext === 'mp3' || mode === 'audio' ? 'mp3' : 'mp4';
+      const format = wantsAudio ? 'mp3' : 'mp4';
       const started = await startTubeApiConversion(parsedSource, format);
       if (started) {
         return res.status(200).json({

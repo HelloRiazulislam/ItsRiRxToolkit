@@ -170,8 +170,35 @@ function isEngagementSegment(seg) {
   );
 }
 
-function cleanSocialTitle(rawTitle, author = '') {
-  let t = decodeHtmlEntities(String(rawTitle || '')).trim();
+function shortenCaptionTitle(text, maxLen) {
+  const cleaned = String(text || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s*\*\s*/g, ' ')
+    .replace(/\s+#[\p{L}\p{N}_-]+(?=\s+#[\p{L}\p{N}_-]+|\s*$)/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^["“”'‘’`\-–—:|·•,\s]+/, '')
+    .replace(/["“”'‘’`\-–—:|·•,\s]+$/, '')
+    .trim();
+
+  if (!cleaned) return 'Video';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  const sentenceMatch = cleaned.match(/^(.{12,}?)[.।!?](?:\s|$)/);
+  if (sentenceMatch && sentenceMatch[1].trim().length <= maxLen) {
+    return sentenceMatch[1].trim();
+  }
+
+  const slice = cleaned.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—|·•\s]+$/, '').trim() || cleaned.slice(0, maxLen).trim();
+}
+
+function cleanSocialTitle(rawTitle, author = '', platform = 'other') {
+  let t = decodeHtmlEntities(String(rawTitle || ''))
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim();
   if (!t) return 'Video';
 
   // Remove platform suffixes
@@ -216,10 +243,16 @@ function cleanSocialTitle(rawTitle, author = '') {
     ''
   );
 
+  t = t.replace(
+    /^(?:ais-(?:dev|pre)-[a-z0-9-]+\.run\.app|itsrirx-?toolkit\.vercel\.app|localhost)\s*-\s*/i,
+    ''
+  );
+
   // Strip wrapping quotes
   t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
 
-  return t || 'Video';
+  const maxLen = platform === 'facebook' ? 68 : 90;
+  return shortenCaptionTitle(t, maxLen) || 'Video';
 }
 
 async function probeContentLength(directUrl) {
@@ -446,7 +479,7 @@ async function inspectFacebook(url) {
       author = lastPart;
     }
   }
-  const cleanTitle = cleanSocialTitle(rawTitle, author);
+  const cleanTitle = cleanSocialTitle(rawTitle, author, 'facebook');
   const rawThumb = thumbMatch ? decodeHtmlEntities(unescapeJsonHtmlString(thumbMatch[1])) : '';
 
   return {
@@ -458,8 +491,34 @@ async function inspectFacebook(url) {
     thumbnail: makeThumbProxyUrl(rawThumb),
     sourceUrl: finalUrl,
     extractor: 'fb-direct',
-    formats,
+    formats: ensureAudioOption(formats, durationSeconds, 'fb'),
   };
+}
+
+function ensureAudioOption(formats, durationSeconds, idPrefix) {
+  if (formats.some((f) => f.type === 'audio' || f.ext === 'mp3')) {
+    return formats;
+  }
+  const estBytes =
+    durationSeconds > 0 ? Math.round((192 * 1000 * durationSeconds) / 8) : null;
+  return [
+    ...formats,
+    {
+      id: `${idPrefix}-mp3`,
+      label: 'MP3 Audio (320 kbps)',
+      quality: '320kbps',
+      ext: 'mp3',
+      type: 'audio',
+      height: 0,
+      fps: null,
+      codec: 'MP3',
+      sizeBytes: estBytes,
+      sizeLabel: formatBytes(estBytes),
+      badge: 'Audio',
+      ytdlpFormatSpec: 'bestaudio/best',
+      needsMerge: true,
+    },
+  ];
 }
 
 async function inspectTikTok(url) {
@@ -543,7 +602,7 @@ async function inspectTikTok(url) {
     thumbnail: makeThumbProxyUrl(d.origin_cover || d.cover),
     sourceUrl: url,
     extractor: 'tikwm',
-    formats,
+    formats: ensureAudioOption(formats, d.duration || 0, 'tt'),
   };
 }
 
@@ -604,22 +663,26 @@ async function inspectInstagram(url) {
         thumbnail: thumbMatch ? makeThumbProxyUrl(decodeHtmlEntities(unescapeJsonHtmlString(thumbMatch[1]))) : '',
         sourceUrl: url,
         extractor: 'ig-direct',
-        formats: [
-          {
-            id: 'ig-direct-hd',
-            label: 'Full HD Video (1080p / 720p)',
-            quality: '1080p',
-            ext: 'mp4',
-            type: 'video',
-            height: 1080,
-            fps: 30,
-            codec: 'H.264 + AAC',
-            sizeBytes,
-            sizeLabel: formatBytes(sizeBytes),
-            badge: 'Best HD',
-            directUrl: videoUrl,
-          },
-        ],
+        formats: ensureAudioOption(
+          [
+            {
+              id: 'ig-direct-hd',
+              label: 'Full HD Video (1080p / 720p)',
+              quality: '1080p',
+              ext: 'mp4',
+              type: 'video',
+              height: 1080,
+              fps: 30,
+              codec: 'H.264 + AAC',
+              sizeBytes,
+              sizeLabel: formatBytes(sizeBytes),
+              badge: 'Best HD',
+              directUrl: videoUrl,
+            },
+          ],
+          0,
+          'ig-direct'
+        ),
       };
     } catch {
       // try next candidate
@@ -699,14 +762,14 @@ async function inspectCliptoUniversal(url, expectedPlatform) {
 
     return {
       platform: expectedPlatform,
-      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author),
+      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author, expectedPlatform),
       author,
       durationSeconds,
       durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
       thumbnail: makeThumbProxyUrl(d.thumbnail || ''),
       sourceUrl: url,
       extractor: 'clipto-direct',
-      formats,
+      formats: ensureAudioOption(formats, durationSeconds, 'clipto'),
     };
   } catch {
     return null;

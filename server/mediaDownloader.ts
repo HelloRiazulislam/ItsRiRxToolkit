@@ -245,14 +245,44 @@ function makeThumbProxyUrl(url?: string | null): string {
   return `/api/media/thumb?url=${encodeURIComponent(url)}`;
 }
 
-function sanitizeFilename(name: string): string {
-  return (
-    String(name || '')
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 110) || 'Video'
-  );
+function shortenCaptionTitle(text: string, maxLen: number): string {
+  const cleaned = String(text || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s*\*\s*/g, ' ')
+    .replace(/\s+#[\p{L}\p{N}_-]+(?=\s+#[\p{L}\p{N}_-]+|\s*$)/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^["“”'‘’`\-–—:|·•,\s]+/, '')
+    .replace(/["“”'‘’`\-–—:|·•,\s]+$/, '')
+    .trim();
+
+  if (!cleaned) return 'Video';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  // Prefer the first clean sentence if it's concise (great for long Facebook captions)
+  const sentenceMatch = cleaned.match(/^(.{12,}?)[.।!?](?:\s|$)/);
+  if (sentenceMatch && sentenceMatch[1].trim().length <= maxLen) {
+    return sentenceMatch[1].trim();
+  }
+
+  // Otherwise cut cleanly at a word boundary
+  const slice = cleaned.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—|·•\s]+$/, '').trim() || cleaned.slice(0, maxLen).trim();
+}
+
+function sanitizeFilename(name: string, maxLen = 70): string {
+  const raw = String(name || '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return 'Video';
+  if (raw.length <= maxLen) return raw;
+  const slice = raw.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—\s]+$/, '').trim() || 'Video';
 }
 
 function isEngagementSegment(seg: string): boolean {
@@ -263,8 +293,14 @@ function isEngagementSegment(seg: string): boolean {
   );
 }
 
-export function cleanSocialTitle(rawTitle: string, author = ''): string {
-  let t = decodeHtmlEntities(String(rawTitle || '')).trim();
+export function cleanSocialTitle(
+  rawTitle: string,
+  author = '',
+  platform: MediaPlatform = 'other'
+): string {
+  let t = decodeHtmlEntities(String(rawTitle || ''))
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim();
   if (!t) return 'Video';
 
   t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
@@ -301,9 +337,15 @@ export function cleanSocialTitle(rawTitle: string, author = ''): string {
     /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
     ''
   );
+  // Strip already-prepended preview/domain prefix so titles never double-prefix
+  t = t.replace(
+    /^(?:ais-(?:dev|pre)-[a-z0-9-]+\.run\.app|itsrirx-?toolkit\.vercel\.app|localhost)\s*-\s*/i,
+    ''
+  );
   t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
 
-  return t || 'Video';
+  const maxLen = platform === 'facebook' ? 68 : 90;
+  return shortenCaptionTitle(t, maxLen) || 'Video';
 }
 
 function getRequestDomainName(req: Request): string {
@@ -313,17 +355,22 @@ function getRequestDomainName(req: Request): string {
     String(req.headers['x-forwarded-host'] || req.headers.host || 'itsrirxtoolkit.vercel.app')
       .split(',')[0]
       .trim();
-  return rawHost.replace(/:\d+$/, '').replace(/^www\./i, '') || 'itsrirxtoolkit.vercel.app';
+  const cleaned = rawHost.replace(/:\d+$/, '').replace(/^www\./i, '') || 'itsrirxtoolkit.vercel.app';
+  if (/^ais-(?:dev|pre)-.*\.run\.app$/i.test(cleaned) || cleaned.length > 36) {
+    return 'ItsRiRx';
+  }
+  return cleaned;
 }
 
 function buildDomainPrefixedFilename(
   domainName: string,
   rawTitle: string,
   quality: string,
-  ext: string
+  ext: string,
+  platform: MediaPlatform = 'other'
 ): string {
-  const cleanTitle = sanitizeFilename(cleanSocialTitle(rawTitle));
-  const cleanDomain = sanitizeFilename(domainName);
+  const cleanTitle = sanitizeFilename(cleanSocialTitle(rawTitle, '', platform), 68);
+  const cleanDomain = sanitizeFilename(domainName, 36);
   const prefix = `${cleanDomain} - `;
   const base = cleanTitle.toLowerCase().startsWith(prefix.toLowerCase())
     ? cleanTitle
@@ -385,9 +432,9 @@ function buildCuratedFormatsFromYtDlp(
         sizeBytes: size,
         sizeLabel: formatBytes(size),
         badge: 'Best HD',
-        directUrl: hd.url && hd.acodec !== 'none' ? hd.url : undefined,
+        directUrl: hd.url && hd.acodec && hd.acodec !== 'none' && hd.ext === 'mp4' ? hd.url : undefined,
         ytdlpFormatSpec: hd.format_id ? `${hd.format_id}+bestaudio/${hd.format_id}/best` : 'bestvideo+bestaudio/best',
-        needsMerge: hd.acodec === 'none',
+        needsMerge: !hd.acodec || hd.acodec === 'none',
       });
     }
 
@@ -405,7 +452,7 @@ function buildCuratedFormatsFromYtDlp(
         sizeBytes: size,
         sizeLabel: formatBytes(size),
         badge: 'Fast SD',
-        directUrl: sd.url && sd.acodec !== 'none' ? sd.url : undefined,
+        directUrl: sd.url && sd.acodec && sd.acodec !== 'none' && sd.ext === 'mp4' ? sd.url : undefined,
         ytdlpFormatSpec: sd.format_id || 'worst[ext=mp4]/sd/best',
         needsMerge: false,
       });
@@ -558,6 +605,46 @@ function buildCuratedFormatsFromYtDlp(
   return results.slice(0, 8);
 }
 
+function ensureAudioOption(
+  formats: MediaFormatOption[],
+  durationSeconds: number,
+  idPrefix: string
+): MediaFormatOption[] {
+  if (formats.some((f) => f.type === 'audio' || f.ext === 'mp3')) {
+    return formats;
+  }
+  const estBytes =
+    durationSeconds > 0 ? Math.round((192 * 1000 * durationSeconds) / 8) : null;
+  return [
+    ...formats,
+    {
+      id: `${idPrefix}-mp3`,
+      label: 'MP3 Audio (320 kbps)',
+      quality: '320kbps',
+      ext: 'mp3',
+      type: 'audio',
+      height: 0,
+      fps: null,
+      codec: 'MP3',
+      sizeBytes: estBytes,
+      sizeLabel: formatBytes(estBytes),
+      badge: 'Audio',
+      ytdlpFormatSpec: 'bestaudio/best',
+      needsMerge: true,
+    },
+  ];
+}
+
+function isAudioMimeOrUrl(contentType: string, targetUrl: string): boolean {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.startsWith('video/')) return false;
+  if (ct.includes('audio/mpeg') || ct.includes('audio/mp3')) return true;
+  if (ct.includes('octet-stream') || !ct) {
+    return /\.mp3(\?|$)/i.test(targetUrl);
+  }
+  return false;
+}
+
 async function tryTikWmInspect(url: string): Promise<MediaInspectResult | null> {
   try {
     const body = new URLSearchParams({ url, hd: '1' }).toString();
@@ -674,7 +761,7 @@ async function tryTikWmInspect(url: string): Promise<MediaInspectResult | null> 
       thumbnail: makeThumbProxyUrl(d.origin_cover || d.cover),
       sourceUrl: url,
       extractor: 'tikwm',
-      formats,
+      formats: ensureAudioOption(formats, d.duration || 0, 'tt'),
     };
   } catch {
     return null;
@@ -936,7 +1023,7 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
         author = lastPart;
       }
     }
-    const cleanTitle = cleanSocialTitle(rawTitle, author);
+    const cleanTitle = cleanSocialTitle(rawTitle, author, 'facebook');
     const rawThumb = thumbMatch ? decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1])) : '';
 
     return {
@@ -950,7 +1037,7 @@ async function tryFacebookHtmlInspect(url: string): Promise<MediaInspectResult |
         : `/api/media/thumb?videoUrl=${encodeURIComponent(sdUrl || hdUrl || '')}`,
       sourceUrl: finalUrl,
       extractor: 'fb-direct',
-      formats,
+      formats: ensureAudioOption(formats, durationSeconds, 'fb-html'),
     };
   } catch {
     return null;
@@ -1013,22 +1100,26 @@ async function tryInstagramHtmlInspect(url: string): Promise<MediaInspectResult 
         thumbnail: thumbMatch ? makeThumbProxyUrl(decodeHtmlEntities(unescapeFacebookJsonString(thumbMatch[1]))) : '',
         sourceUrl: url,
         extractor: 'ig-direct',
-        formats: [
-          {
-            id: 'ig-direct-hd',
-            label: 'Full HD Video (1080p / 720p)',
-            quality: '1080p',
-            ext: 'mp4',
-            type: 'video',
-            height: 1080,
-            fps: 30,
-            codec: 'H.264 + AAC',
-            sizeBytes,
-            sizeLabel: formatBytes(sizeBytes),
-            badge: 'Best HD',
-            directUrl: videoUrl,
-          },
-        ],
+        formats: ensureAudioOption(
+          [
+            {
+              id: 'ig-direct-hd',
+              label: 'Full HD Video (1080p / 720p)',
+              quality: '1080p',
+              ext: 'mp4',
+              type: 'video',
+              height: 1080,
+              fps: 30,
+              codec: 'H.264 + AAC',
+              sizeBytes,
+              sizeLabel: formatBytes(sizeBytes),
+              badge: 'Best HD',
+              directUrl: videoUrl,
+            },
+          ],
+          0,
+          'ig-direct'
+        ),
       };
     } catch {
       // try next candidate
@@ -1133,14 +1224,14 @@ async function tryCliptoUniversalInspect(
 
     return {
       platform: expectedPlatform,
-      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author),
+      title: cleanSocialTitle(d.title || `${expectedPlatform} Video`, author, expectedPlatform),
       author,
       durationSeconds,
       durationLabel: durationSeconds > 0 ? formatDuration(durationSeconds) : 'HD',
       thumbnail: makeThumbProxyUrl(d.thumbnail || ''),
       sourceUrl: url,
       extractor: 'clipto-direct',
-      formats,
+      formats: ensureAudioOption(formats, durationSeconds, 'clipto'),
     };
   } catch {
     return null;
@@ -1325,7 +1416,7 @@ export async function inspectMediaUrl(rawUrl: string): Promise<MediaInspectResul
       const author = data.uploader || data.channel || data.creator || platform.toUpperCase();
       return {
         platform,
-        title: cleanSocialTitle(data.fulltitle || data.title || 'Social Media Video', author),
+        title: cleanSocialTitle(data.fulltitle || data.title || 'Social Media Video', author, platform),
         author,
         durationSeconds,
         durationLabel: formatDuration(durationSeconds),
@@ -1699,10 +1790,58 @@ async function fetchCliptoYouTubeMp3Response(
   }
 }
 
+async function findCliptoAudioUrl(sourceUrl: string): Promise<string | null> {
+  try {
+    const resp = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Referer: 'https://www.clipto.com/',
+      },
+      body: JSON.stringify({ url: sourceUrl }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!resp.ok) return null;
+    const d = (await resp.json()) as {
+      success?: boolean;
+      medias?: Array<{
+        url?: string;
+        quality?: string;
+        extension?: string;
+        type?: string;
+        is_audio?: boolean;
+      }>;
+    };
+    if (!d?.success || !Array.isArray(d.medias)) return null;
+    const audio = d.medias.find((m) => {
+      if (!m?.url || !String(m.url).startsWith('http')) return false;
+      const extLower = String(m.extension || '').toLowerCase();
+      const qLower = String(m.quality || '').toLowerCase();
+      return (
+        m.type === 'audio' ||
+        Boolean(m.is_audio) ||
+        extLower === 'mp3' ||
+        extLower === 'm4a' ||
+        qLower.includes('audio')
+      );
+    });
+    return audio?.url || null;
+  } catch {
+    return null;
+  }
+}
+
 async function probeDirectStream(
   targetUrl: string,
   referer?: string
-): Promise<{ ok: boolean; contentLength: number | null; contentDisposition: string | null }> {
+): Promise<{
+  ok: boolean;
+  contentLength: number | null;
+  contentDisposition: string | null;
+  contentType: string;
+}> {
   try {
     const parsed = validatePublicMediaUrl(targetUrl);
     const resp = await safeFetch(parsed.toString(), {
@@ -1731,9 +1870,9 @@ async function probeDirectStream(
     }
     const contentDisposition = resp.headers.get('content-disposition');
     await resp.body?.cancel().catch(() => {});
-    return { ok, contentLength: totalLen, contentDisposition };
+    return { ok, contentLength: totalLen, contentDisposition, contentType: ct };
   } catch {
-    return { ok: false, contentLength: null, contentDisposition: null };
+    return { ok: false, contentLength: null, contentDisposition: null, contentType: '' };
   }
 }
 
@@ -1772,33 +1911,40 @@ export async function prepareMediaDownload(req: Request, res: Response): Promise
     const parsedSource = validatePublicMediaUrl(rawUrl || directUrl).toString();
     const platform = detectPlatform(parsedSource);
 
+    const wantsAudio = ext === 'mp3' || mode === 'audio';
+
     if (directUrl) {
       const parsedDirect = validatePublicMediaUrl(directUrl).toString();
       const probed = await probeDirectStream(parsedDirect, parsedSource);
       if (probed.ok) {
-        res.status(200).json({
-          status: 'completed',
-          progress: 100,
-          preparedUrl: parsedDirect,
-          sizeBytes: probed.contentLength,
-        });
-        return;
-      }
-
-      // Expired CDN URL — re-inspect fresh direct URL automatically
-      if (rawUrl) {
-        const refreshed = await inspectMediaUrl(parsedSource);
-        const replacement =
-          refreshed.formats.find((f) => f.type === mode && f.ext === ext && f.directUrl) ||
-          refreshed.formats.find((f) => f.directUrl);
-        if (replacement?.directUrl) {
+        if (!wantsAudio || isAudioMimeOrUrl(probed.contentType, parsedDirect)) {
           res.status(200).json({
             status: 'completed',
             progress: 100,
-            preparedUrl: replacement.directUrl,
-            sizeBytes: replacement.sizeBytes,
+            preparedUrl: parsedDirect,
+            sizeBytes: probed.contentLength,
           });
           return;
+        }
+      }
+
+      // Expired CDN URL — re-inspect fresh direct URL automatically
+      if (!probed.ok && rawUrl) {
+        const refreshed = await inspectMediaUrl(parsedSource);
+        const replacement = refreshed.formats.find(
+          (f) => f.type === mode && f.ext === ext && f.directUrl
+        );
+        if (replacement?.directUrl) {
+          const repProbed = await probeDirectStream(replacement.directUrl, parsedSource);
+          if (repProbed.ok && (!wantsAudio || isAudioMimeOrUrl(repProbed.contentType, replacement.directUrl))) {
+            res.status(200).json({
+              status: 'completed',
+              progress: 100,
+              preparedUrl: replacement.directUrl,
+              sizeBytes: repProbed.contentLength || replacement.sizeBytes,
+            });
+            return;
+          }
         }
       }
     }
@@ -1830,47 +1976,276 @@ export async function prepareMediaDownload(req: Request, res: Response): Promise
   }
 }
 
+function hasValidMp3Header(buf: Buffer): boolean {
+  if (!buf || buf.length < 3) return false;
+  // ID3v2 tag header
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true;
+  // MPEG Audio Layer III frame sync (0xFFE0 mask)
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  return false;
+}
+
+function isLikelyGarbagePayload(buf: Buffer): boolean {
+  if (!buf || buf.length === 0) return true;
+  const head = buf.subarray(0, 64).toString('utf8').trimStart().toLowerCase();
+  return (
+    head.startsWith('<!doctype') ||
+    head.startsWith('<html') ||
+    head.startsWith('<?xml') ||
+    head.startsWith('#extm3u') ||
+    head.startsWith('{"error"') ||
+    head.startsWith('{"message"')
+  );
+}
+
+function getMinimumExpectedMp3Bytes(durationSeconds: number): number {
+  if (durationSeconds >= 10) {
+    // 192 kbps = 24 KB/s; require at least 25% (capped at 400 KB) to catch truncated downloads
+    return Math.min(400_000, Math.round(durationSeconds * 24_000 * 0.25));
+  }
+  return 2048;
+}
+
 async function pipeUpstreamToResponse(
   upstream: globalThis.Response,
-  req: Request,
+  _req: Request,
   res: Response,
   downloadFilename: string,
-  ext: string
-): Promise<void> {
+  ext: string,
+  expectedDurationSeconds = 0
+): Promise<boolean> {
+  if (!upstream.body) {
+    return false;
+  }
+
+  const wantsAudio = ext === 'mp3';
+  const contentLenNum = Number(upstream.headers.get('content-length') || 0);
+  if (wantsAudio && contentLenNum > 0 && contentLenNum < getMinimumExpectedMp3Bytes(expectedDurationSeconds)) {
+    await upstream.body.cancel().catch(() => {});
+    return false;
+  }
+
+  const reader = upstream.body.getReader();
+  const firstRead = await reader.read();
+  if (firstRead.done || !firstRead.value || firstRead.value.byteLength === 0) {
+    await reader.cancel().catch(() => {});
+    return false;
+  }
+
+  const firstChunk = Buffer.from(firstRead.value);
+  if (isLikelyGarbagePayload(firstChunk)) {
+    await reader.cancel().catch(() => {});
+    return false;
+  }
+  if (wantsAudio && !hasValidMp3Header(firstChunk)) {
+    await reader.cancel().catch(() => {});
+    return false;
+  }
+
   res.setHeader(
     'Content-Disposition',
     `attachment; filename*=UTF-8''${encodeURIComponent(downloadFilename)}`
   );
-  res.setHeader('Content-Type', ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
-  const contentLen = upstream.headers.get('content-length');
-  if (contentLen) {
-    res.setHeader('Content-Length', contentLen);
+  res.setHeader('Content-Type', wantsAudio ? 'audio/mpeg' : 'video/mp4');
+  if (contentLenNum > 0) {
+    res.setHeader('Content-Length', String(contentLenNum));
   }
 
-  if (!upstream.body) {
-    res.end();
-    return;
-  }
-
-  const reader = upstream.body.getReader();
-  req.on('close', () => {
-    reader.cancel().catch(() => {});
-  });
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      res.write(Buffer.from(value));
+  let aborted = false;
+  const onResClose = () => {
+    if (!res.writableEnded) {
+      aborted = true;
+      reader.cancel().catch(() => {});
     }
+  };
+  res.on('close', onResClose);
+
+  try {
+    res.write(firstChunk);
+    while (!aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && !aborted) {
+        if (!res.write(Buffer.from(value))) {
+          await new Promise<void>((resolve) => {
+            if (aborted || res.writableEnded) return resolve();
+            res.once('drain', resolve);
+            res.once('close', resolve);
+          });
+        }
+      }
+    }
+    if (!res.writableEnded) {
+      res.end();
+    }
+    return true;
+  } finally {
+    res.off('close', onResClose);
   }
-  res.end();
+}
+
+async function transcodeResponseToMp3(
+  upstream: globalThis.Response,
+  _req: Request,
+  res: Response,
+  downloadFilename: string,
+  expectedDurationSeconds = 0
+): Promise<void> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rirx-mp3-'));
+  const inputPath = path.join(tmpDir, 'input.media');
+  const outputPath = path.join(tmpDir, 'output.mp3');
+
+  const cleanup = () => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  };
+
+  let aborted = false;
+  const onResClose = () => {
+    if (!res.writableEnded) {
+      aborted = true;
+    }
+  };
+  res.on('close', onResClose);
+
+  try {
+    if (!upstream.body) {
+      throw new Error('Upstream media stream was empty.');
+    }
+
+    const writeStream = fs.createWriteStream(inputPath);
+    const reader = upstream.body.getReader();
+    let totalBytes = 0;
+    let checkedFirst = false;
+    const MAX_INPUT_BYTES = 180 * 1024 * 1024;
+
+    try {
+      while (true) {
+        if (aborted) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          const chunk = Buffer.from(value);
+          if (!checkedFirst) {
+            checkedFirst = true;
+            if (isLikelyGarbagePayload(chunk)) {
+              await reader.cancel().catch(() => {});
+              throw new Error('Upstream returned HTML/JSON instead of a video stream.');
+            }
+          }
+          totalBytes += chunk.byteLength;
+          if (totalBytes > MAX_INPUT_BYTES) {
+            await reader.cancel().catch(() => {});
+            throw new Error('Source video exceeds the 180 MB audio extraction limit.');
+          }
+          if (!writeStream.write(chunk)) {
+            await new Promise<void>((resolve) => writeStream.once('drain', resolve));
+          }
+        }
+      }
+    } finally {
+      await new Promise<void>((resolve) => writeStream.end(() => resolve()));
+    }
+
+    if (aborted) {
+      cleanup();
+      return;
+    }
+
+    if (totalBytes < 4096) {
+      throw new Error('Source video stream was incomplete or too small to extract audio.');
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn('ffmpeg', [
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        inputPath,
+        '-vn',
+        '-map_metadata',
+        '-1',
+        '-codec:a',
+        'libmp3lame',
+        '-b:a',
+        '192k',
+        '-ar',
+        '44100',
+        outputPath,
+      ]);
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
+      const killOnAbort = () => {
+        if (!res.writableEnded) {
+          child.kill('SIGTERM');
+        }
+      };
+      res.on('close', killOnAbort);
+      child.on('error', reject);
+      child.on('close', (code) => {
+        res.off('close', killOnAbort);
+        if (code === 0) resolve();
+        else reject(new Error(stderr.trim() || `FFmpeg exited with code ${code}`));
+      });
+    });
+
+    if (!fs.existsSync(outputPath)) {
+      throw new Error('Failed to generate MP3 audio from this video stream.');
+    }
+
+    const stat = fs.statSync(outputPath);
+    const minBytes = getMinimumExpectedMp3Bytes(expectedDurationSeconds);
+    if (stat.size < minBytes) {
+      throw new Error(`Extracted audio was unexpectedly small (${stat.size} bytes).`);
+    }
+
+    const fd = fs.openSync(outputPath, 'r');
+    const headerBuf = Buffer.alloc(16);
+    try {
+      fs.readSync(fd, headerBuf, 0, 16, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (!hasValidMp3Header(headerBuf)) {
+      throw new Error('Extracted audio did not contain a valid MP3 header.');
+    }
+
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(downloadFilename)}`
+    );
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', String(stat.size));
+
+    const outStream = fs.createReadStream(outputPath);
+    outStream.on('close', cleanup);
+    outStream.on('error', cleanup);
+    res.on('close', cleanup);
+    outStream.pipe(res);
+  } catch (err) {
+    cleanup();
+    throw err;
+  } finally {
+    res.off('close', onResClose);
+  }
 }
 
 export async function streamMediaDownload(req: Request, res: Response): Promise<void> {
   const rawUrl = String(req.query.url || '');
   const directUrl = String(req.query.directUrl || '');
   const preparedUrl = String(req.query.preparedUrl || '');
+  const fallbackVideoUrl = String(req.query.fallbackVideoUrl || '');
+  const expectedDurationSeconds = Math.max(0, Number(req.query.duration || 0) || 0);
   const rawFormatSpec = String(req.query.formatSpec || 'bestvideo+bestaudio/best').trim();
   const formatSpec =
     rawFormatSpec.length <= 120 && /^[a-zA-Z0-9_+[\]=<>/.,:-]+$/.test(rawFormatSpec)
@@ -1878,19 +2253,21 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
       : 'bestvideo+bestaudio/best';
   const ext = String(req.query.ext || 'mp4').toLowerCase() === 'mp3' ? 'mp3' : 'mp4';
   const mode = String(req.query.mode || 'video') === 'audio' ? 'audio' : 'video';
+  const wantsAudio = ext === 'mp3' || mode === 'audio';
   const quality = String(req.query.quality || 'HD').replace(/[^a-zA-Z0-9_-]/g, '');
   const domainName = getRequestDomainName(req);
   const rawTitle = String(req.query.title || 'Video');
-  const downloadFilename = buildDomainPrefixedFilename(domainName, rawTitle, quality, ext);
+  const platform = rawUrl ? detectPlatform(rawUrl) : 'other';
+  const downloadFilename = buildDomainPrefixedFilename(domainName, rawTitle, quality, ext, platform);
 
   try {
-    validatePublicMediaUrl(preparedUrl || directUrl || rawUrl);
+    validatePublicMediaUrl(preparedUrl || directUrl || fallbackVideoUrl || rawUrl);
   } catch (err: unknown) {
     res.status(400).json({ error: (err as Error).message });
     return;
   }
 
-  // Strategy 1: Pre-resolved or direct CDN stream proxy (instant, zero temp disk overhead)
+  // Strategy 1: Pre-resolved or direct CDN stream proxy (verified MP3 header, or FFmpeg video->MP3)
   const candidateStreamUrl = preparedUrl || directUrl;
   if (candidateStreamUrl) {
     try {
@@ -1908,14 +2285,73 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
         upstream.ok &&
         upstream.body &&
         !contentType.includes('text/html') &&
-        !contentType.includes('application/json');
+        !contentType.includes('application/json') &&
+        !contentType.includes('mpegurl') &&
+        !contentType.includes('dash+xml');
 
       if (isValidStream) {
-        await pipeUpstreamToResponse(upstream, req, res, downloadFilename, ext);
-        return;
+        if (wantsAudio && !isAudioMimeOrUrl(contentType, parsedStream.toString())) {
+          await transcodeResponseToMp3(upstream, req, res, downloadFilename, expectedDurationSeconds);
+          return;
+        }
+        const ok = await pipeUpstreamToResponse(
+          upstream,
+          req,
+          res,
+          downloadFilename,
+          ext,
+          expectedDurationSeconds
+        );
+        if (ok) return;
+      } else {
+        await upstream.body?.cancel().catch(() => {});
       }
     } catch {
+      if (res.headersSent) return;
       // Fall through if direct CDN stream expired or failed
+    }
+  }
+
+  // Strategy 1b: Convert direct video stream -> real MP3 with FFmpeg (Facebook / Instagram / TikTok)
+  if (wantsAudio && fallbackVideoUrl) {
+    try {
+      const parsedFallback = validatePublicMediaUrl(fallbackVideoUrl);
+      const upstream = await safeFetch(parsedFallback.toString(), {
+        headers: {
+          'User-Agent': FIREFOX_UA,
+          Referer: rawUrl || `${parsedFallback.origin}/`,
+        },
+        signal: AbortSignal.timeout(60000),
+      });
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+      const isValidStream =
+        upstream.ok &&
+        upstream.body &&
+        !contentType.includes('text/html') &&
+        !contentType.includes('application/json') &&
+        !contentType.includes('mpegurl') &&
+        !contentType.includes('dash+xml');
+      if (isValidStream) {
+        if (isAudioMimeOrUrl(contentType, parsedFallback.toString())) {
+          const ok = await pipeUpstreamToResponse(
+            upstream,
+            req,
+            res,
+            downloadFilename,
+            'mp3',
+            expectedDurationSeconds
+          );
+          if (ok) return;
+        } else {
+          await transcodeResponseToMp3(upstream, req, res, downloadFilename, expectedDurationSeconds);
+          return;
+        }
+      } else {
+        await upstream.body?.cancel().catch(() => {});
+      }
+    } catch {
+      if (res.headersSent) return;
+      // Fall through to Clipto / yt-dlp
     }
   }
 
@@ -1925,21 +2361,37 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
   }
 
   const parsedSourceUrl = validatePublicMediaUrl(rawUrl).toString();
-  const platform = detectPlatform(parsedSourceUrl);
+  const sourcePlatform = detectPlatform(parsedSourceUrl);
 
-  // Strategy 2: Cloud YouTube MP3 / MP4 stream conversion (works without local yt-dlp bot blocks)
-  if (platform === 'youtube') {
-    if (ext === 'mp3' || mode === 'audio') {
+  // Strategy 2: Cloud YouTube MP3 / MP4 stream conversion
+  if (sourcePlatform === 'youtube') {
+    if (wantsAudio) {
       const cliptoMp3 = await fetchCliptoYouTubeMp3Response(parsedSourceUrl);
       if (cliptoMp3) {
-        await pipeUpstreamToResponse(cliptoMp3, req, res, downloadFilename, 'mp3');
-        return;
+        try {
+          const ct = (cliptoMp3.headers.get('content-type') || '').toLowerCase();
+          if (ct.startsWith('video/')) {
+            await transcodeResponseToMp3(cliptoMp3, req, res, downloadFilename, expectedDurationSeconds);
+            return;
+          }
+          const ok = await pipeUpstreamToResponse(
+            cliptoMp3,
+            req,
+            res,
+            downloadFilename,
+            'mp3',
+            expectedDurationSeconds
+          );
+          if (ok) return;
+        } catch {
+          if (res.headersSent) return;
+        }
       }
     }
 
     const tubeUrl = await resolveTubeApiDownloadUrl(
       parsedSourceUrl,
-      ext === 'mp3' || mode === 'audio' ? 'mp3' : 'mp4'
+      wantsAudio ? 'mp3' : 'mp4'
     );
     if (tubeUrl) {
       try {
@@ -1948,17 +2400,77 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
           signal: AbortSignal.timeout(60000),
         });
         const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-        if (upstream.ok && upstream.body && !ct.includes('text/html')) {
-          await pipeUpstreamToResponse(upstream, req, res, downloadFilename, ext);
-          return;
+        if (upstream.ok && upstream.body && !ct.includes('text/html') && !ct.includes('application/json')) {
+          if (wantsAudio && ct.startsWith('video/')) {
+            await transcodeResponseToMp3(upstream, req, res, downloadFilename, expectedDurationSeconds);
+            return;
+          }
+          const ok = await pipeUpstreamToResponse(
+            upstream,
+            req,
+            res,
+            downloadFilename,
+            ext,
+            expectedDurationSeconds
+          );
+          if (ok) return;
+        } else {
+          await upstream.body?.cancel().catch(() => {});
         }
       } catch {
+        if (res.headersSent) return;
         // fall through to yt-dlp
       }
     }
   }
 
-  // Strategy 3: yt-dlp + FFmpeg high-resolution merge into temp file and stream cleanly
+  // Strategy 2b: Clipto native audio/video fallback for Facebook/Instagram/TikTok MP3
+  if (wantsAudio && sourcePlatform !== 'youtube') {
+    const cliptoAudioUrl = await findCliptoAudioUrl(parsedSourceUrl);
+    if (cliptoAudioUrl) {
+      try {
+        const parsedAudio = validatePublicMediaUrl(cliptoAudioUrl);
+        const upstream = await safeFetch(parsedAudio.toString(), {
+          headers: {
+            'User-Agent': FIREFOX_UA,
+            Referer: parsedSourceUrl,
+          },
+          signal: AbortSignal.timeout(60000),
+        });
+        const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+        if (
+          upstream.ok &&
+          upstream.body &&
+          !ct.includes('text/html') &&
+          !ct.includes('application/json') &&
+          !ct.includes('mpegurl') &&
+          !ct.includes('dash+xml')
+        ) {
+          if (isAudioMimeOrUrl(ct, parsedAudio.toString())) {
+            const ok = await pipeUpstreamToResponse(
+              upstream,
+              req,
+              res,
+              downloadFilename,
+              'mp3',
+              expectedDurationSeconds
+            );
+            if (ok) return;
+          } else {
+            await transcodeResponseToMp3(upstream, req, res, downloadFilename, expectedDurationSeconds);
+            return;
+          }
+        } else {
+          await upstream.body?.cancel().catch(() => {});
+        }
+      } catch {
+        if (res.headersSent) return;
+        // fall through to yt-dlp
+      }
+    }
+  }
+
+  // Strategy 3: yt-dlp + FFmpeg guaranteed full extraction & MP3 conversion
   const ytdlp = await ensureYtDlp();
   if (!ytdlp) {
     res.status(500).json({ error: 'Media download engine is not available on server.' });
@@ -1968,35 +2480,36 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rirx-dl-'));
   const outputTemplate = path.join(tmpDir, `media.%(ext)s`);
 
-  const args =
-    mode === 'audio'
-      ? [
-          '--no-playlist',
-          '--no-warnings',
-          '--no-check-certificates',
-          '-x',
-          '--audio-format',
-          'mp3',
-          '--audio-quality',
-          '0',
-          '-o',
-          outputTemplate,
-          '--',
-          parsedSourceUrl,
-        ]
-      : [
-          '--no-playlist',
-          '--no-warnings',
-          '--no-check-certificates',
-          '-f',
-          formatSpec,
-          '--merge-output-format',
-          'mp4',
-          '-o',
-          outputTemplate,
-          '--',
-          parsedSourceUrl,
-        ];
+  const args = wantsAudio
+    ? [
+        '--no-playlist',
+        '--no-warnings',
+        '--no-check-certificates',
+        '-f',
+        'bestaudio/best',
+        '-x',
+        '--audio-format',
+        'mp3',
+        '--audio-quality',
+        '192K',
+        '-o',
+        outputTemplate,
+        '--',
+        parsedSourceUrl,
+      ]
+    : [
+        '--no-playlist',
+        '--no-warnings',
+        '--no-check-certificates',
+        '-f',
+        formatSpec,
+        '--merge-output-format',
+        'mp4',
+        '-o',
+        outputTemplate,
+        '--',
+        parsedSourceUrl,
+      ];
 
   const cleanup = () => {
     try {
@@ -2013,13 +2526,15 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
       child.stderr.on('data', (chunk) => {
         stderr += chunk.toString();
       });
-      req.on('close', () => {
+      const killOnAbort = () => {
         if (!res.writableEnded) {
           child.kill('SIGTERM');
         }
-      });
+      };
+      res.on('close', killOnAbort);
       child.on('error', reject);
       child.on('close', (code) => {
+        res.off('close', killOnAbort);
         if (code === 0) resolve();
         else reject(new Error(stderr || `yt-dlp exited with code ${code}`));
       });
@@ -2037,7 +2552,28 @@ export async function streamMediaDownload(req: Request, res: Response): Promise<
     const filePath = path.join(tmpDir, files[0]);
     const stat = fs.statSync(filePath);
     const actualExt = path.extname(files[0]).replace('.', '').toLowerCase() || ext;
-    const finalName = buildDomainPrefixedFilename(domainName, rawTitle, quality, actualExt);
+
+    if (wantsAudio) {
+      const minBytes = getMinimumExpectedMp3Bytes(expectedDurationSeconds);
+      const fd = fs.openSync(filePath, 'r');
+      const headerBuf = Buffer.alloc(16);
+      try {
+        fs.readSync(fd, headerBuf, 0, 16, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
+      if (actualExt !== 'mp3' || stat.size < minBytes || !hasValidMp3Header(headerBuf)) {
+        cleanup();
+        if (!res.headersSent) {
+          res.status(422).json({
+            error: 'Could not extract valid MP3 audio from this video. Please verify the video has sound and try again.',
+          });
+        }
+        return;
+      }
+    }
+
+    const finalName = buildDomainPrefixedFilename(domainName, rawTitle, quality, actualExt, sourcePlatform);
 
     res.setHeader(
       'Content-Disposition',

@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BANGLA VOICE - AI Bangla Voice Over Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Hind Siliguri for Bangla & Space Grotesk for English -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Space Grotesk', sans-serif;
+            background-color: #eef1f5;
+            color: #111111;
+            overflow-x: hidden;
+        }
+
+        .en-font {
+            font-family: 'Space Grotesk', 'Hind Siliguri', sans-serif;
+        }
+
+        /* Neo-Brutalist Borders & Shadows */
+        .neo-card {
+            background: #ffffff;
+            border: 3.5px solid #000000;
+            border-radius: 28px;
+            box-shadow: 7px 7px 0px #000000;
+        }
+
+        .neo-box {
+            border: 2.5px solid #000000;
+            border-radius: 16px;
+            box-shadow: 4px 4px 0px #000000;
+            transition: all 0.15s ease;
+        }
+
+        .neo-box:focus-within {
+            box-shadow: 6px 6px 0px #000000;
+            transform: translate(-1px, -1px);
+        }
+
+        .neo-subcard {
+            background: #eef5ff;
+            border: 2.5px solid #000000;
+            border-radius: 20px;
+            box-shadow: 5px 5px 0px #000000;
+        }
+
+        .neo-btn {
+            border: 2.5px solid #000000;
+            box-shadow: 4px 4px 0px #000000;
+            transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+        }
+
+        .neo-btn:hover:not(:disabled) {
+            transform: translate(-1.5px, -1.5px);
+            box-shadow: 5.5px 5.5px 0px #000000;
+        }
+
+        .neo-btn:active:not(:disabled) {
+            transform: translate(2.5px, 2.5px);
+            box-shadow: 1.5px 1.5px 0px #000000;
+        }
+
+        .neo-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .neo-pill-tab {
+            border: 2px solid #000000;
+            border-radius: 9999px;
+            box-shadow: 2.5px 2.5px 0px #000000;
+            transition: all 0.12s ease;
+        }
+
+        .neo-pill-tab:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3.5px 3.5px 0px #000000;
+        }
+
+        .neo-pill-tab.active {
+            background-color: #ffffff;
+            font-weight: 700;
+            box-shadow: 3.5px 3.5px 0px #000000;
+        }
+
+        /* Custom Range Slider: Blue track and yellow thumb */
+        input[type="range"].neo-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 11px;
+            background: #76a9fa;
+            border: 2px solid #000000;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"].neo-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #eab308;
+            border: 2px solid #000000;
+            cursor: pointer;
+            box-shadow: 1px 1px 0px #000000;
+            transition: transform 0.1s ease;
+        }
+
+        input[type="range"].neo-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #facc15;
+        }
+
+        input[type="range"].neo-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #eab308;
+            border: 2px solid #000000;
+            cursor: pointer;
+            box-shadow: 1px 1px 0px #000000;
+        }
+
+        /* Custom Emotion Dropdown Menu */
+        .custom-dropdown-list {
+            max-height: 420px;
+            overflow-y: auto;
+            border: 2px solid #333333;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+        }
+
+        .custom-dropdown-item {
+            padding: 9px 14px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.1s;
+        }
+
+        .custom-dropdown-item:hover,
+        .custom-dropdown-item.selected {
+            background-color: #1967d2;
+            color: #ffffff;
+        }
+
+        /* Pink badge on sliders */
+        .pink-badge {
+            background-color: #f48fb1;
+            border: 2px solid #000000;
+            border-radius: 9999px;
+            padding: 1px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #000000;
+            box-shadow: 1.5px 1.5px 0px #000000;
+        }
+
+        /* Waveform bars animation */
+        @keyframes eqPulse {
+            0%, 100% { transform: scaleY(0.3); }
+            50% { transform: scaleY(1); }
+        }
+        .eq-bar {
+            animation: eqPulse 0.8s ease-in-out infinite;
+            transform-origin: bottom;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-6 px-3 sm:px-6 flex flex-col items-center justify-center">
+
+    <!-- Main Neo-Brutalist Card Container -->
+    <div class="neo-card w-full max-w-[600px] p-5 sm:p-7 relative">
+        
+        <!-- Header Section -->
+        <div class="text-center mb-4">
+            <h1 class="en-font text-3xl sm:text-4xl font-bold tracking-tight text-black uppercase flex items-center justify-center gap-2">
+                <span>BANGLA VOICE</span>
+            </h1>
+            <div class="mt-2 inline-block">
+                <span class="bg-[#fce060] border-2 border-black rounded-full px-4 py-1 text-xs sm:text-sm font-bold shadow-[2px_2px_0px_#000] inline-flex items-center gap-1.5">
+                    🎙️ AI Bangla Voice Over
+                </span>
+            </div>
+        </div>
+
+        <!-- Dashed Divider -->
+        <div class="border-t-2 border-dashed border-gray-300 my-4"></div>
+
+        <!-- Optional API Key Section -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-1.5">
+                <label for="customApiKey" class="text-xs sm:text-sm font-bold text-gray-800">
+                    এপিআই কী (ঐচ্ছিক - না থাকলে ডিফল্ট ব্যবহার করুন)
+                </label>
+                <button id="togglePresetsBtn" type="button" class="text-xs font-bold text-blue-700 hover:underline flex items-center gap-1">
+                    ✨ ডেমো স্ক্রিপ্ট লোড করুন
+                </button>
+            </div>
+            <input 
+                id="customApiKey" 
+                type="password" 
+                placeholder="Gemini API Key (Optional)" 
+                class="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-black text-gray-700"
+            />
+        </div>
+
+        <!-- Quick Demo Script Pills -->
+        <div id="presetScriptsBar" class="mb-3 flex flex-wrap gap-1.5">
+            <button type="button" onclick="loadSampleScript('mayajaal')" class="text-xs bg-purple-100 hover:bg-purple-200 border border-black rounded-full px-2.5 py-1 font-semibold transition">
+                🔮 মায়াজাল স্টাইল
+            </button>
+            <button type="button" onclick="loadSampleScript('news')" class="text-xs bg-blue-100 hover:bg-blue-200 border border-black rounded-full px-2.5 py-1 font-semibold transition">
+                📰 ব্রেকিং নিউজ
+            </button>
+            <button type="button" onclick="loadSampleScript('story')" class="text-xs bg-amber-100 hover:bg-amber-200 border border-black rounded-full px-2.5 py-1 font-semibold transition">
+                📖 রহস্যময় গল্প
+            </button>
+            <button type="button" onclick="loadSampleScript('ad')" class="text-xs bg-emerald-100 hover:bg-emerald-200 border border-black rounded-full px-2.5 py-1 font-semibold transition">
+                🎉 প্রমোশনাল বিজ্ঞাপন
+            </button>
+            <button type="button" onclick="enhanceScriptWithAI()" id="aiEnhanceBtn" class="text-xs bg-pink-100 hover:bg-pink-200 border border-black rounded-full px-2.5 py-1 font-semibold transition ml-auto flex items-center gap-1" title="AI দিয়ে স্ক্রিপ্টে যতিচিহ্ন ও আবেগ নিখুঁত করুন">
+                🪄 AI স্ক্রিপ্ট পলিশ
+            </button>
+        </div>
+
+        <!-- Main Bangla Script Textarea -->
+        <div class="relative mb-5">
+            <textarea 
+                id="scriptInput" 
+                rows="4" 
+                placeholder="এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন..."
+                class="neo-box w-full p-4 text-base sm:text-lg font-medium text-gray-900 placeholder-gray-400 focus:outline-none resize-y leading-relaxed"
+            >পৃথিবীর সবচেয়ে রহস্যময় জায়গাগুলোর মধ্যে বারমুডা ট্রায়াঙ্গেল অন্যতম। কিন্তু আপনি কি জানেন, আমাদের এই বাংলাতেই লুকিয়ে আছে এমন এক রহস্য, যার কোনো ব্যাখ্যা আজ পর্যন্ত বিজ্ঞানীরা খুঁজে পাননি! চলুন জেনে নেওয়া যাক।</textarea>
+            <div class="flex justify-between items-center mt-1.5 px-1 text-xs font-semibold text-gray-500">
+                <span id="charCount">১৯৯ অক্ষর</span>
+                <button type="button" onclick="clearScript()" class="text-red-600 hover:underline">মুছে ফেলুন</button>
+            </div>
+        </div>
+
+        <!-- Emotion & Voice Selection Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5 relative">
+            
+            <!-- Left Column: Emotion / Tone Dropdown -->
+            <div class="relative" id="emotionDropdownContainer">
+                <label class="block text-xs sm:text-sm font-bold text-black mb-1.5">
+                    ভাব / আবেগ (EMOTION)
+                </label>
+                <button 
+                    type="button" 
+                    id="emotionDropdownBtn"
+                    onclick="toggleEmotionDropdown()"
+                    class="neo-box w-full bg-white px-3.5 py-2.5 text-left font-bold text-sm sm:text-base flex items-center justify-between"
+                >
+                    <span id="selectedEmotionLabel" class="truncate">🤖 স্বয়ংক্রিয় আবেগ (Auto Emotion)</span>
+                    <svg class="w-4 h-4 shrink-0 ml-1 transition-transform" id="emotionChevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
+
+                <!-- Floating Custom Dropdown Menu -->
+                <div 
+                    id="emotionDropdownMenu" 
+                    class="custom-dropdown-list hidden absolute left-0 right-0 bottom-full mb-1 sm:bottom-auto sm:top-full sm:mt-1 bg-white z-50 rounded-md"
+                >
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Right Column: Voice Selection Dropdown -->
+            <div>
+                <label for="voiceSelect" class="block text-xs sm:text-sm font-bold text-black mb-1.5">
+                    কণ্ঠ নির্বাচন (VOICE)
+                </label>
+                <div class="relative">
+                    <select 
+                        id="voiceSelect" 
+                        class="neo-box w-full bg-white px-3.5 py-2.5 font-bold text-sm sm:text-base appearance-none cursor-pointer focus:outline-none pr-9"
+                    >
+                        <option value="Aoede" data-gender="Female">Female Voice A (নুসরাত - সাবলীল)</option>
+                        <option value="Kore" data-gender="Female">Female Voice B (তাহমিনা - প্রফেশনাল)</option>
+                        <option value="Leda" data-gender="Female">Female Voice C (মৌমিতা - মিষ্টি ও গল্প)</option>
+                        <option value="Charon" data-gender="Male">Male Voice A (রাফি - মায়াজাল/নিউজ)</option>
+                        <option value="Puck" data-gender="Male">Male Voice B (তানভীর - প্রাণবন্ত ও তরুণ)</option>
+                        <option value="Fenrir" data-gender="Male">Male Voice C (আরিফ - গম্ভীর ও রোমাঞ্চকর)</option>
+                        <option value="Orus" data-gender="Male">Male Voice D (সাদমান - প্রামাণ্যচিত্র)</option>
+                        <option value="Zephyr" data-gender="Female">Female Voice D (জারা - আধুনিক প্রেজেন্টার)</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-black">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VOICE TWEAKS & TOOLS SUB-CARD -->
+        <div class="neo-subcard p-4 sm:p-5 mb-6">
+            
+            <!-- Top Pill Tabs inside the sub-card -->
+            <div class="flex flex-wrap items-center gap-2 pb-3.5 border-b-2 border-black">
+                <button 
+                    type="button" 
+                    onclick="switchTab('tweaks')" 
+                    id="tab-tweaks"
+                    class="neo-pill-tab active bg-white px-3.5 py-1.5 text-xs sm:text-sm font-bold tracking-wide uppercase en-font"
+                >
+                    VOICE TWEAKS
+                </button>
+
+                <button 
+                    type="button" 
+                    onclick="switchTab('clone')" 
+                    id="tab-clone"
+                    class="neo-pill-tab bg-white px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1"
+                >
+                    <span>🎙️</span> ক্লোন
+                </button>
+
+                <button 
+                    type="button" 
+                    onclick="switchTab('upload')" 
+                    id="tab-upload"
+                    class="neo-pill-tab bg-white px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1"
+                >
+                    <span>📤</span> আপলোড
+                </button>
+
+                <button 
+                    type="button" 
+                    onclick="switchTab('link')" 
+                    id="tab-link"
+                    class="neo-pill-tab bg-white px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1"
+                >
+                    <span>🔗</span> লিঙ্ক
+                </button>
+
+                <button 
+                    type="button" 
+                    onclick="resetSliders()" 
+                    title="ডিফল্ট সেটিংয়ে ফিরুন"
+                    class="ml-auto text-xs font-bold text-gray-600 hover:text-black underline"
+                >
+                    রিসেট
+                </button>
+            </div>
+
+            <!-- TAB 1: VOICE TWEAKS SLIDERS -->
+            <div id="panel-tweaks" class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                
+                <!-- Speed Slider -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-bold text-black">গতি (SPEED)</span>
+                        <span id="speedBadge" class="pink-badge">Normal</span>
+                    </div>
+                    <input 
+                        type="range" 
+                        id="speedSlider" 
+                        min="0.6" 
+                        max="1.5" 
+                        step="0.05" 
+                        value="1.0" 
+                        class="neo-slider"
+                        oninput="updateTweakBadges()"
+                    />
+                </div>
+
+                <!-- Pitch Slider -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-bold text-black">পিচ (PITCH)</span>
+                        <span id="pitchBadge" class="pink-badge">Normal</span>
+                    </div>
+                    <input 
+                        type="range" 
+                        id="pitchSlider" 
+                        min="-6" 
+                        max="6" 
+                        step="1" 
+                        value="0" 
+                        class="neo-slider"
+                        oninput="updateTweakBadges()"
+                    />
+                </div>
+
+                <!-- Energy Slider -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-bold text-black">শক্তি (ENERGY)</span>
+                        <span id="energyBadge" class="pink-badge">Normal</span>
+                    </div>
+                    <input 
+                        type="range" 
+                        id="energySlider" 
+                        min="0" 
+                        max="100" 
+                        step="5" 
+                        value="50" 
+                        class="neo-slider"
+                        oninput="updateTweakBadges()"
+                    />
+                </div>
+
+                <!-- Expressiveness Slider -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-bold text-black leading-tight">
+                            অভিব্যক্তি<br><span class="text-[11px] font-extrabold">(EXPRESSIVENESS)</span>
+                        </span>
+                        <span id="exprBadge" class="pink-badge">Expressive</span>
+                    </div>
+                    <input 
+                        type="range" 
+                        id="exprSlider" 
+                        min="0" 
+                        max="100" 
+                        step="5" 
+                        value="75" 
+                        class="neo-slider"
+                        oninput="updateTweakBadges()"
+                    />
+                </div>
+            </div>
+
+            <!-- TAB 2: VOICE CLONE (Record Mic to analyze & match voice style) -->
+            <div id="panel-clone" class="hidden pt-4">
+                <div class="bg-white border-2 border-black rounded-xl p-3.5 text-center">
+                    <p class="text-xs sm:text-sm font-bold text-gray-800 mb-2">
+                        🎙️ আপনার কণ্ঠের ৫-১০ সেকেন্ড রেকর্ড করুন। AI আপনার বাচনভঙ্গি, গতি ও আবেগ বিশ্লেষণ করে হুবহু স্টাইল ক্লোন করবে!
+                    </p>
+                    <div class="flex items-center justify-center gap-3 my-2">
+                        <button 
+                            type="button" 
+                            id="recordCloneBtn" 
+                            onclick="toggleVoiceCloneRecording()"
+                            class="neo-btn bg-red-500 text-white font-bold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2"
+                        >
+                            <span id="recordDot" class="w-2.5 h-2.5 rounded-full bg-white inline-block"></span>
+                            <span id="recordBtnText">রেকর্ড শুরু করুন</span>
+                        </button>
+                    </div>
+                    <p id="cloneStatusText" class="text-xs font-semibold text-blue-700 mt-1"></p>
+                </div>
+            </div>
+
+            <!-- TAB 3: UPLOAD (Upload Audio reference or .txt script) -->
+            <div id="panel-upload" class="hidden pt-4">
+                <div class="bg-white border-2 border-black rounded-xl p-3.5 text-center">
+                    <p class="text-xs sm:text-sm font-bold text-gray-800 mb-2">
+                        📤 রেফারেন্স অডিও ফাইল (.mp3/.wav) অথবা টেক্সট ফাইল (.txt) আপলোড করুন
+                    </p>
+                    <label class="neo-btn bg-amber-300 text-black font-bold px-4 py-2 rounded-full text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer">
+                        <span>📁 ফাইল নির্বাচন করুন</span>
+                        <input type="file" id="fileUploadInput" accept=".txt,audio/*" class="hidden" onchange="handleFileUpload(event)" />
+                    </label>
+                    <p id="uploadStatusText" class="text-xs font-semibold text-emerald-700 mt-2"></p>
+                </div>
+            </div>
+
+            <!-- TAB 4: LINK / TOPIC TO SCRIPT GENERATOR -->
+            <div id="panel-link" class="hidden pt-4">
+                <div class="bg-white border-2 border-black rounded-xl p-3.5">
+                    <p class="text-xs sm:text-sm font-bold text-gray-800 mb-2">
+                        🔗 যেকোনো টপিক বা আর্টিকেলের লিঙ্ক দিন, AI ভাইরাল ভয়েসওভার স্ক্রিপ্ট তৈরি করে দেবে:
+                    </p>
+                    <div class="flex gap-2">
+                        <input 
+                            type="text" 
+                            id="linkTopicInput" 
+                            placeholder="যেমন: পিরামিডের গোপন রহস্য বা যেকোনো ওয়েব লিঙ্ক..." 
+                            class="flex-1 border-2 border-black rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium focus:outline-none"
+                        />
+                        <button 
+                            type="button" 
+                            id="generateScriptFromLinkBtn"
+                            onclick="generateScriptFromLink()"
+                            class="neo-btn bg-[#fce060] text-black font-bold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm shrink-0"
+                        >
+                            তৈরি করুন
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Status / Active Clone Indicator -->
+        <div id="statusBanner" class="hidden mb-4 px-4 py-2.5 rounded-xl border-2 border-black font-bold text-xs sm:text-sm flex items-center justify-between">
+            <span id="statusBannerText"></span>
+            <button type="button" onclick="hideStatusBanner()" class="text-black font-extrabold ml-2">✕</button>
+        </div>
+
+        <!-- Audio Player & Live Waveform Visualizer -->
+        <div id="audioVisualizerCard" class="hidden mb-5 bg-gray-900 text-white border-2 border-black rounded-2xl p-3.5 shadow-[4px_4px_0px_#000]">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="activeVoiceMeta" class="text-xs font-bold text-emerald-300">প্রস্তুত</span>
+                </div>
+                <span id="audioDurationLabel" class="text-xs font-mono text-gray-300">00:00 / 00:00</span>
+            </div>
+            <canvas id="waveformCanvas" class="w-full h-12 rounded bg-gray-800 border border-gray-700 mb-2"></canvas>
+            <div class="flex items-center justify-between text-[11px] text-gray-400">
+                <span>⚡ রিয়েল-টাইম স্পিড ও পিচ টিউনিং সক্রিয়</span>
+                <button type="button" onclick="replayCurrentAudio()" class="text-emerald-400 hover:underline font-bold">🔄 আবার শুনুন</button>
+            </div>
+        </div>
+
+        <!-- Bottom Primary Action Buttons -->
+        <div class="grid grid-cols-2 gap-4">
+            <!-- Play / Generate Button -->
+            <button 
+                type="button" 
+                id="playBtn"
+                onclick="handlePlayOrGenerate()"
+                class="neo-btn bg-[#2dd48f] hover:bg-[#22c580] text-black font-bold py-3.5 px-4 rounded-2xl text-base sm:text-lg flex items-center justify-center gap-2.5"
+            >
+                <span id="playBtnIcon" class="w-6 h-6 rounded-full bg-black text-[#2dd48f] flex items-center justify-center text-xs">▶</span>
+                <span id="playBtnText">প্লে করুন</span>
+            </button>
+
+            <!-- Save (.wav) Button -->
+            <button 
+                type="button" 
+                id="saveWavBtn"
+                onclick="downloadProcessedWav()"
+                disabled
+                class="neo-btn bg-[#fde073] hover:bg-[#facc15] text-black font-bold py-3.5 px-4 rounded-2xl text-base sm:text-lg flex items-center justify-center gap-2"
+            >
+                <svg class="w-5 h-5 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"></path>
+                </svg>
+                <span>সেভ (.wav)</span>
+            </button>
+        </div>
+
+        <!-- Recent Generations History -->
+        <div id="historySection" class="hidden mt-6 pt-4 border-t-2 border-dashed border-gray-300">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-600">সাম্প্রতিক ভয়েস ওভার (History)</h3>
+                <button type="button" onclick="clearHistory()" class="text-xs font-bold text-gray-500 hover:text-red-600">সব মুছুন</button>
+            </div>
+            <div id="historyList" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+        </div>
+
+    </div>
+
+    <!-- Bottom Pill Badge -->
+    <div class="mt-5">
+        <div class="bg-white border-2 border-black rounded-full px-5 py-1.5 shadow-[3px_3px_0px_#000] text-xs font-bold tracking-wide text-black">
+           Riazul Islam
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. EMOTION LIST (14 items)
+        // ==========================================
+        const EMOTIONS = [
+            {
+                id: 'auto',
+                label: '🤖 স্বয়ংক্রিয় আবেগ (Auto Emotion)',
+                prompt: 'Read this Bangla text naturally, automatically adapting your emotional inflection, pauses, and tone to match the meaning and context of the sentences.'
+            },
+            {
+                id: 'neutral',
+                label: '🎧 সাধারণ আলাপ (Neutral Talk)',
+                prompt: 'Speak in a natural, conversational, everyday friendly Bangla tone, like talking casually to a friend.'
+            },
+            {
+                id: 'news',
+                label: '📰 সংবাদ পাঠ (News Reading)',
+                prompt: 'Deliver this in a professional Bangladeshi television news anchor style—clear, authoritative, articulate, objective, and well-paced.'
+            },
+            {
+                id: 'presentation',
+                label: '🎙️ উপস্থাপনা (Presentation Tone)',
+                prompt: 'Speak like a charismatic stage host or professional presenter in Bangla—engaging, confident, polished, and welcoming.'
+            },
+            {
+                id: 'explaining',
+                label: '🎓 ব্যাখ্যামূলক (Explaining Tone)',
+                prompt: 'Speak like a knowledgeable educator or documentary explainer in Bangla—clear, articulate, emphasizing key points thoughtfully so the listener understands easily.'
+            },
+            {
+                id: 'happy',
+                label: '😊 সুখী (Happy)',
+                prompt: 'Speak with a warm, cheerful, smiling, and happy emotional tone in Bangla.'
+            },
+            {
+                id: 'sad',
+                label: '😢 দুঃখিত (Sad)',
+                prompt: 'Speak in a melancholic, emotional, sorrowful, and heavy-hearted Bangla tone with gentle pauses.'
+            },
+            {
+                id: 'angry',
+                label: '😠 রাগান্বিত (Angry)',
+                prompt: 'Speak in an intense, firm, indignant, and angry Bangla tone with strong emphasis.'
+            },
+            {
+                id: 'surprised',
+                label: '😲 অবাক (Surprised)',
+                prompt: 'Speak with a sense of astonishment, wonder, shock, and disbelief in Bangla!'
+            },
+            {
+                id: 'storytelling',
+                label: '📖 গল্প বলা (Storytelling)',
+                prompt: 'Narrate this like a master Bangla audiobook storyteller—immersive, expressive, painting a vivid picture with dramatic pacing.'
+            },
+            {
+                id: 'mayajaal',
+                label: '🔮 মায়াজাল স্টাইল (Mayajaal Style)',
+                prompt: 'Narrate in the iconic Bangladeshi "Mayajaal" YouTube channel voiceover style: deeply mysterious, thrilling, suspenseful, dynamic pitch inflections at the end of clauses, gripping curiosity hook, keeping the listener on the edge of their seat!'
+            },
+            {
+                id: 'excited',
+                label: '🎉 আনন্দিত (Excited)',
+                prompt: 'Speak with high enthusiasm, thrilling energy, and celebratory excitement in Bangla!'
+            },
+            {
+                id: 'whispering',
+                label: '🤫 ফিসফিস (Whispering)',
+                prompt: 'Speak in a soft, hushed, secretive whisper-like intimate Bangla voice.'
+            },
+            {
+                id: 'formal',
+                label: '🏛️ আনুষ্ঠানিক (Formal)',
+                prompt: 'Speak in a dignified, respectful, formal standard Bangla (প্রমিত বাংলা) announcement tone.'
+            }
+        ];
+
+        // Demo scripts for instant testing
+        const DEMO_SCRIPTS = {
+            mayajaal: {
+                emotion: 'mayajaal',
+                voice: 'Charon',
+                speed: 1.05,
+                pitch: -1,
+                energy: 80,
+                expr: 95,
+                text: 'পৃথিবীর সবচেয়ে রহস্যময় জায়গাগুলোর মধ্যে বারমুডা ট্রায়াঙ্গেল অন্যতম। কিন্তু আপনি কি জানেন, আমাদের এই বাংলাতেই লুকিয়ে আছে এমন এক রহস্য, যার কোনো ব্যাখ্যা আজ পর্যন্ত বিজ্ঞানীরা খুঁজে পাননি! কী হয়েছিল সেই কালরাতে? চলুন জেনে নেওয়া যাক আজকের এই রোমাঞ্চকর পর্বে।'
+            },
+            news: {
+                emotion: 'news',
+                voice: 'Kore',
+                speed: 1.0,
+                pitch: 0,
+                energy: 65,
+                expr: 60,
+                text: 'শিরোনামগুলোতে নজর রাখছি। দেশের তথ্যপ্রযুক্তি খাতে যুক্ত হলো এক নতুন মাইলফলক। এখন থেকে কৃত্রিম বুদ্ধিমত্তা বা এআই প্রযুক্তির মাধ্যমেই তৈরি করা যাবে সম্পূর্ণ প্রাকৃতিক ও আবেগপূর্ণ বাংলা ভয়েস ওভার।'
+            },
+            story: {
+                emotion: 'storytelling',
+                voice: 'Leda',
+                speed: 0.95,
+                pitch: 0,
+                energy: 45,
+                expr: 85,
+                text: 'তখন শ্রাবণ মাসের শেষ। বাইরে ঝুম বৃষ্টি নামতেই পুরনো জমিদার বাড়ির কাঠের জানালাটা হঠাৎ ক্যাঁচ করে খুলে গেল। টেবিলের ওপর রাখা হারিকেনের আলোটা দপ করে নিভে যাওয়ার আগে নীলা স্পষ্ট দেখতে পেল—দেয়ালের আয়নায় দাঁড়িয়ে আছে অচেনা এক ছায়ামূর্তি!'
+            },
+            ad: {
+                emotion: 'excited',
+                voice: 'Puck',
+                speed: 1.1,
+                pitch: 1,
+                energy: 90,
+                expr: 90,
+                text: 'কন্টেন্ট ক্রিয়েটরদের জন্য দারুণ সুখবর! আপনার ইউটিউব কিংবা ফেসবুক ভিডিওর জন্য প্রফেশনাল ভয়েস ওভার নিয়ে আর চিন্তা নেই। মাত্র এক ক্লিকেই তৈরি করুন স্টুডিও কোয়ালিটি বাংলা ভয়েস ওভার!'
+            }
+        };
+
+        // ==========================================
+        // 2. APPLICATION STATE
+        // ==========================================
+        let selectedEmotion = EMOTIONS[0];
+        let customClonedStyleDirective = "";
+        let lastGeneratedTextHash = "";
+        let rawAudioBuffer = null;       // Decoded AudioBuffer from Gemini TTS
+        let rawPcmSampleRate = 24000;
+        let audioCtx = null;
+        let currentSourceNode = null;
+        let analyserNode = null;
+        let isPlaying = false;
+        let isGenerating = false;
+        let animationFrameId = null;
+        let generationHistory = [];
+
+        // Voice cloning mic recording state
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isRecordingClone = false;
+
+        // ==========================================
+        // 3. INITIALIZATION & UI EVENTS
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderEmotionDropdown();
+            updateTweakBadges();
+            updateCharCount();
+
+            const scriptInput = document.getElementById('scriptInput');
+            scriptInput.addEventListener('input', updateCharCount);
+
+            // Close custom dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                const container = document.getElementById('emotionDropdownContainer');
+                if (container && !container.contains(e.target)) {
+                    closeEmotionDropdown();
+                }
+            });
+
+            document.getElementById('togglePresetsBtn').addEventListener('click', () => {
+                const bar = document.getElementById('presetScriptsBar');
+                bar.classList.toggle('hidden');
+            });
+        });
+
+        function renderEmotionDropdown() {
+            const menu = document.getElementById('emotionDropdownMenu');
+            menu.innerHTML = '';
+            EMOTIONS.forEach((em) => {
+                const item = document.createElement('div');
+                item.className = `custom-dropdown-item ${em.id === selectedEmotion.id ? 'selected' : ''}`;
+                item.textContent = em.label;
+                item.onclick = () => selectEmotion(em);
+                menu.appendChild(item);
+            });
+        }
+
+        function toggleEmotionDropdown() {
+            const menu = document.getElementById('emotionDropdownMenu');
+            const chevron = document.getElementById('emotionChevron');
+            const isHidden = menu.classList.contains('hidden');
+            if (isHidden) {
+                renderEmotionDropdown();
+                menu.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+            } else {
+                closeEmotionDropdown();
+            }
+        }
+
+        function closeEmotionDropdown() {
+            const menu = document.getElementById('emotionDropdownMenu');
+            const chevron = document.getElementById('emotionChevron');
+            menu.classList.add('hidden');
+            chevron.classList.remove('rotate-180');
+        }
+
+        function selectEmotion(emotionObj) {
+            selectedEmotion = emotionObj;
+            document.getElementById('selectedEmotionLabel').textContent = emotionObj.label;
+            closeEmotionDropdown();
+
+            // Automatically adjust expressiveness/energy presets if Mayajaal or Whispering is chosen
+            if (emotionObj.id === 'mayajaal') {
+                document.getElementById('exprSlider').value = 95;
+                document.getElementById('energySlider').value = 80;
+                updateTweakBadges();
+            } else if (emotionObj.id === 'whispering') {
+                document.getElementById('energySlider').value = 20;
+                updateTweakBadges();
+            }
+        }
+
+        function updateCharCount() {
+            const text = document.getElementById('scriptInput').value;
+            const bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+            const lenBn = String(text.length).replace(/\d/g, d => bnDigits[d]);
+            document.getElementById('charCount').textContent = `${lenBn} অক্ষর`;
+        }
+
+        function clearScript() {
+            document.getElementById('scriptInput').value = '';
+            updateCharCount();
+        }
+
+        function loadSampleScript(key) {
+            const sample = DEMO_SCRIPTS[key];
+            if (!sample) return;
+            document.getElementById('scriptInput').value = sample.text;
+            updateCharCount();
+
+            const foundEmotion = EMOTIONS.find(e => e.id === sample.emotion);
+            if (foundEmotion) selectEmotion(foundEmotion);
+
+            document.getElementById('voiceSelect').value = sample.voice;
+            document.getElementById('speedSlider').value = sample.speed;
+            document.getElementById('pitchSlider').value = sample.pitch;
+            document.getElementById('energySlider').value = sample.energy;
+            document.getElementById('exprSlider').value = sample.expr;
+            updateTweakBadges();
+        }
+
+        // Update pink badges above the 4 sliders & adjust live playback if playing
+        function updateTweakBadges() {
+            const speed = parseFloat(document.getElementById('speedSlider').value);
+            const pitch = parseInt(document.getElementById('pitchSlider').value, 10);
+            const energy = parseInt(document.getElementById('energySlider').value, 10);
+            const expr = parseInt(document.getElementById('exprSlider').value, 10);
+
+            // Speed Badge
+            let speedText = 'Normal';
+            if (speed < 0.9) speedText = `Slow (${speed}x)`;
+            else if (speed > 1.1) speedText = `Fast (${speed}x)`;
+            else if (speed !== 1.0) speedText = `${speed}x`;
+            document.getElementById('speedBadge').textContent = speedText;
+
+            // Pitch Badge
+            let pitchText = 'Normal';
+            if (pitch < -1) pitchText = `Deep (${pitch})`;
+            else if (pitch > 1) pitchText = `High (+${pitch})`;
+            else if (pitch !== 0) pitchText = pitch > 0 ? `+${pitch}` : `${pitch}`;
+            document.getElementById('pitchBadge').textContent = pitchText;
+
+            // Energy Badge
+            let energyText = 'Normal';
+            if (energy < 35) energyText = 'Soft';
+            else if (energy > 70) energyText = 'High';
+            document.getElementById('energyBadge').textContent = energyText;
+
+            // Expressiveness Badge
+            let exprText = 'Normal';
+            if (expr < 35) exprText = 'Calm';
+            else if (expr >= 65 && expr < 90) exprText = 'Expressive';
+            else if (expr >= 90) exprText = 'Dramatic';
+            document.getElementById('exprBadge').textContent = exprText;
+
+            // Live update playback parameters if audio is currently playing
+            if (currentSourceNode && isPlaying) {
+                currentSourceNode.playbackRate.value = speed;
+                currentSourceNode.detune.value = pitch * 100; // 100 cents per semitone step
+            }
+        }
+
+        function resetSliders() {
+            document.getElementById('speedSlider').value = 1.0;
+            document.getElementById('pitchSlider').value = 0;
+            document.getElementById('energySlider').value = 50;
+            document.getElementById('exprSlider').value = 75;
+            customClonedStyleDirective = "";
+            updateTweakBadges();
+            showStatusBanner("সব স্লাইডার ডিফল্ট মানে রিসেট করা হয়েছে।", "bg-blue-100");
+        }
+
+        function switchTab(tabName) {
+            ['tweaks', 'clone', 'upload', 'link'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tabName);
+                document.getElementById(`tab-${t}`).classList.toggle('active', t === tabName);
+            });
+        }
+
+        function showStatusBanner(message, bgClass = "bg-amber-100") {
+            const banner = document.getElementById('statusBanner');
+            const textEl = document.getElementById('statusBannerText');
+            banner.className = `mb-4 px-4 py-2.5 rounded-xl border-2 border-black font-bold text-xs sm:text-sm flex items-center justify-between ${bgClass}`;
+            textEl.textContent = message;
+            banner.classList.remove('hidden');
+        }
+
+        function hideStatusBanner() {
+            document.getElementById('statusBanner').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 4. GEMINI API HELPER WITH EXPONENTIAL BACKOFF
+        // ==========================================
+        function getActiveApiKey() {
+            const userKey = document.getElementById('customApiKey').value.trim();
+            const apiKey = ""; // Canvas runtime automatically injects when empty
+            return userKey || apiKey;
+        }
+
+        async function fetchWithRetry(url, payload, maxRetries = 4) {
+            let delay = 1000;
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        return await response.json();
+                    }
+
+                    // If 429 or 5xx, wait and retry
+                    if ((response.status === 429 || response.status >= 500) && attempt < maxRetries - 1) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+
+                    const errData = await response.json().catch(() => ({}));
+                    if (response.status === 401 || response.status === 403) {
+                        throw new Error("অনুমোদন ব্যর্থ (401): অনুগ্রহ করে একটি সঠিক Gemini API Key দিন।");
+                    }
+                    throw new Error(errData?.error?.message || `API Error (${response.status})`);
+                } catch (err) {
+                    if (attempt === maxRetries - 1) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        function ensureApiKeyOrWarn() {
+            const key = getActiveApiKey();
+            if (!key) {
+                showStatusBanner("⚠️ ভয়েস তৈরি করতে উপরে আপনার Gemini API Key দিন। (Google AI Studio থেকে বিনামূল্যে কী পাওয়া যাবে)", "bg-amber-100");
+                const keyInput = document.getElementById('customApiKey');
+                if (keyInput) {
+                    keyInput.focus();
+                    keyInput.classList.add('border-red-500', 'ring-2', 'ring-red-300');
+                    setTimeout(() => keyInput.classList.remove('border-red-500', 'ring-2', 'ring-red-300'), 2500);
+                }
+                return false;
+            }
+            return true;
+        }
+
+        // ==========================================
+        // 5. CORE BANGLA TTS GENERATION & AUDIO ENGINE
+        // ==========================================
+        function buildCurrentConfigSignature() {
+            const script = document.getElementById('scriptInput').value.trim();
+            const voice = document.getElementById('voiceSelect').value;
+            const emotion = selectedEmotion.id;
+            const energy = document.getElementById('energySlider').value;
+            const expr = document.getElementById('exprSlider').value;
+            return `${script}|${voice}|${emotion}|${energy}|${expr}|${customClonedStyleDirective}`;
+        }
+
+        async function handlePlayOrGenerate() {
+            // If currently playing, stop playback
+            if (isPlaying) {
+                stopAudioPlayback();
+                return;
+            }
+
+            const script = document.getElementById('scriptInput').value.trim();
+            if (!script) {
+                showStatusBanner("⚠️ অনুগ্রহ করে প্রথমে বাংলা টেক্সট বক্সে কিছু লিখুন!", "bg-red-100");
+                return;
+            }
+
+            const currentSig = buildCurrentConfigSignature();
+
+            // If we already generated audio for this exact text/voice/emotion, replay with current real-time Speed/Pitch!
+            if (rawAudioBuffer && lastGeneratedTextHash === currentSig) {
+                playDecodedBuffer(rawAudioBuffer);
+                return;
+            }
+
+            // Otherwise generate fresh Bangla TTS audio from Gemini
+            await generateBanglaVoiceOver(script, currentSig);
+        }
+
+        async function generateBanglaVoiceOver(script, signature) {
+            if (isGenerating) return;
+            if (!ensureApiKeyOrWarn()) return;
+            isGenerating = true;
+            hideStatusBanner();
+
+            const playBtn = document.getElementById('playBtn');
+            const playBtnText = document.getElementById('playBtnText');
+            const playBtnIcon = document.getElementById('playBtnIcon');
+            const saveWavBtn = document.getElementById('saveWavBtn');
+
+            playBtn.disabled = true;
+            playBtnIcon.innerHTML = `<svg class="w-4 h-4 animate-spin text-[#2dd48f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10" stroke-opacity="0.3"></circle><path d="M12 2a10 10 0 0 1 10 10"></path></svg>`;
+            playBtnText.textContent = "তৈরি হচ্ছে...";
+
+            try {
+                const voiceName = document.getElementById('voiceSelect').value;
+                const speedVal = parseFloat(document.getElementById('speedSlider').value);
+                const energyVal = parseInt(document.getElementById('energySlider').value, 10);
+                const exprVal = parseInt(document.getElementById('exprSlider').value, 10);
+
+                // Translate slider levels into rich vocal performance directions for the TTS model
+                let energyInstruction = "balanced vocal energy";
+                if (energyVal < 35) energyInstruction = "soft, gentle, low-key vocal projection";
+                else if (energyVal > 70) energyInstruction = "high-energy, powerful, dynamic, and projecting voice";
+
+                let exprInstruction = "natural emotional expressiveness";
+                if (exprVal < 35) exprInstruction = "steady, composed, even-toned delivery";
+                else if (exprVal >= 70 && exprVal < 90) exprInstruction = "richly expressive, vivid emotional modulation and natural Bangla pauses";
+                else if (exprVal >= 90) exprInstruction = "highly dramatic, hyper-expressive, theatrical vocal inflection";
+
+                let paceInstruction = "normal speaking pace";
+                if (speedVal < 0.9) paceInstruction = "deliberate, slightly slower pace";
+                else if (speedVal > 1.15) paceInstruction = "brisk, energetic, faster pace";
+
+                const cloneNote = customClonedStyleDirective ? ` Additional cloned vocal style instruction: ${customClonedStyleDirective}.` : "";
+
+                const fullTtsPrompt = `Perform the following Bangla voiceover script with authentic Bangladeshi Bangla pronunciation (প্রমিত বাংলা উচ্চারণ).
+Style & Emotion Directive: ${selectedEmotion.prompt}
+Vocal Dynamics: Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}.${cloneNote}
+Read ONLY the Bangla script below aloud:
+
+${script}`;
+
+                const key = getActiveApiKey();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${key}`;
+
+                const payload = {
+                    contents: [{
+                        parts: [{ text: fullTtsPrompt }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: voiceName }
+                            }
+                        }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, payload);
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioBase64 = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                if (!audioBase64) {
+                    throw new Error("অডিও ডেটা পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।");
+                }
+
+                const rateMatch = mimeType.match(/rate=(\d+)/);
+                rawPcmSampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+
+                // Convert base64 PCM16 into Web Audio API AudioBuffer
+                const pcmBuffer = base64ToArrayBuffer(audioBase64);
+                const pcm16 = new Int16Array(pcmBuffer);
+
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+
+                const float32Buffer = audioCtx.createBuffer(1, pcm16.length, rawPcmSampleRate);
+                const channelData = float32Buffer.getChannelData(0);
+                for (let i = 0; i < pcm16.length; i++) {
+                    channelData[i] = pcm16[i] / 32768.0;
+                }
+
+                rawAudioBuffer = float32Buffer;
+                lastGeneratedTextHash = signature;
+                saveWavBtn.disabled = false;
+
+                // Save to History
+                addHistoryItem({
+                    script: script,
+                    emotionLabel: selectedEmotion.label,
+                    voiceName: document.getElementById('voiceSelect').options[document.getElementById('voiceSelect').selectedIndex].text,
+                    audioBuffer: float32Buffer
+                });
+
+                // Update visualizer metadata
+                const voiceLabel = document.getElementById('voiceSelect').options[document.getElementById('voiceSelect').selectedIndex].text.split('(')[0].trim();
+                document.getElementById('activeVoiceMeta').textContent = `${voiceLabel} • ${selectedEmotion.label.split('(')[0].trim()}`;
+                document.getElementById('audioVisualizerCard').classList.remove('hidden');
+
+                // Play the generated buffer with live Speed & Pitch tweaks
+                playDecodedBuffer(rawAudioBuffer);
+
+            } catch (err) {
+                console.error(err);
+                showStatusBanner(`⚠️ ত্রুটি: ${err.message || 'ভয়েস তৈরি করতে সমস্যা হয়েছে।'}`, "bg-red-100");
+            } finally {
+                isGenerating = false;
+                playBtn.disabled = false;
+                if (!isPlaying) {
+                    resetPlayButtonUI();
+                }
+            }
+        }
+
+        // Play AudioBuffer through Web Audio API with real-time Speed, Pitch & Energy EQ
+        function playDecodedBuffer(buffer) {
+            if (!buffer) return;
+            stopAudioPlayback();
+
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const speed = parseFloat(document.getElementById('speedSlider').value);
+            const pitch = parseInt(document.getElementById('pitchSlider').value, 10);
+            const energy = parseInt(document.getElementById('energySlider').value, 10);
+
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = speed;
+            source.detune.value = pitch * 100; // 100 cents per semitone
+
+            // Warm presence boost based on Energy slider
+            const filterNode = audioCtx.createBiquadFilter();
+            filterNode.type = "peaking";
+            filterNode.frequency.value = 2800;
+            filterNode.gain.value = (energy - 50) * 0.08;
+
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.value = 0.85 + (energy / 100) * 0.35;
+
+            analyserNode = audioCtx.createAnalyser();
+            analyserNode.fftSize = 128;
+
+            source.connect(filterNode);
+            filterNode.connect(gainNode);
+            gainNode.connect(analyserNode);
+            analyserNode.connect(audioCtx.destination);
+
+            currentSourceNode = source;
+            isPlaying = true;
+
+            // Update Play Button to Stop state
+            const playBtnText = document.getElementById('playBtnText');
+            const playBtnIcon = document.getElementById('playBtnIcon');
+            playBtnIcon.textContent = "■";
+            playBtnText.textContent = "থামুন";
+
+            const startTime = audioCtx.currentTime;
+            const effectiveDuration = buffer.duration / speed;
+
+            source.onended = () => {
+                isPlaying = false;
+                cancelAnimationFrame(animationFrameId);
+                resetPlayButtonUI();
+            };
+
+            source.start(0);
+            drawLiveWaveform(startTime, effectiveDuration);
+        }
+
+        function replayCurrentAudio() {
+            if (rawAudioBuffer) {
+                playDecodedBuffer(rawAudioBuffer);
+            }
+        }
+
+        function stopAudioPlayback() {
+            if (currentSourceNode) {
+                try {
+                    currentSourceNode.onended = null;
+                    currentSourceNode.stop();
+                    currentSourceNode.disconnect();
+                } catch (e) {}
+                currentSourceNode = null;
+            }
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+            resetPlayButtonUI();
+        }
+
+        function resetPlayButtonUI() {
+            const playBtnText = document.getElementById('playBtnText');
+            const playBtnIcon = document.getElementById('playBtnIcon');
+            playBtnIcon.textContent = "▶";
+            playBtnText.textContent = "প্লে করুন";
+        }
+
+        function drawLiveWaveform(startTime, totalDuration) {
+            const canvas = document.getElementById('waveformCanvas');
+            const ctx = canvas.getContext('2d');
+            const durationLabel = document.getElementById('audioDurationLabel');
+
+            canvas.width = canvas.clientWidth || 450;
+            canvas.height = canvas.clientHeight || 48;
+
+            const bufferLength = analyserNode.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function renderFrame() {
+                if (!isPlaying) return;
+                animationFrameId = requestAnimationFrame(renderFrame);
+
+                analyserNode.getByteFrequencyData(dataArray);
+
+                const elapsed = Math.min(totalDuration, audioCtx.currentTime - startTime);
+                durationLabel.textContent = `${formatSeconds(elapsed)} / ${formatSeconds(totalDuration)}`;
+
+                ctx.fillStyle = '#1f2937';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const barWidth = (canvas.width / bufferLength) * 1.6;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * canvas.height * 0.9;
+                    ctx.fillStyle = i % 2 === 0 ? '#2dd48f' : '#fde073';
+                    ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
+                    x += barWidth;
+                }
+            }
+            renderFrame();
+        }
+
+        function formatSeconds(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const mins = String(Math.floor(s / 60)).padStart(2, '0');
+            const secs = String(s % 60).padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        // ==========================================
+        // 6. EXPORT / SAVE PROCESSED .WAV FILE
+        // ==========================================
+        async function downloadProcessedWav() {
+            if (!rawAudioBuffer) return;
+
+            const speed = parseFloat(document.getElementById('speedSlider').value);
+            const pitch = parseInt(document.getElementById('pitchSlider').value, 10);
+            const energy = parseInt(document.getElementById('energySlider').value, 10);
+
+            // Calculate effective rate adjustment from speed + pitch detune
+            const detuneFactor = Math.pow(2, (pitch * 100) / 1200);
+            const effectiveRate = speed * detuneFactor;
+            const outputLength = Math.max(1, Math.floor(rawAudioBuffer.length / effectiveRate));
+
+            // Render via OfflineAudioContext so exported WAV includes the user's Speed, Pitch & Energy tweaks!
+            const offlineCtx = new OfflineAudioContext(1, outputLength, rawAudioBuffer.sampleRate);
+            const source = offlineCtx.createBufferSource();
+            source.buffer = rawAudioBuffer;
+            source.playbackRate.value = speed;
+            source.detune.value = pitch * 100;
+
+            const filterNode = offlineCtx.createBiquadFilter();
+            filterNode.type = "peaking";
+            filterNode.frequency.value = 2800;
+            filterNode.gain.value = (energy - 50) * 0.08;
+
+            const gainNode = offlineCtx.createGain();
+            gainNode.gain.value = 0.85 + (energy / 100) * 0.35;
+
+            source.connect(filterNode);
+            filterNode.connect(gainNode);
+            gainNode.connect(offlineCtx.destination);
+            source.start(0);
+
+            const renderedBuffer = await offlineCtx.startRendering();
+            const floatData = renderedBuffer.getChannelData(0);
+            const pcm16 = new Int16Array(floatData.length);
+
+            for (let i = 0; i < floatData.length; i++) {
+                const s = Math.max(-1, Math.min(1, floatData[i]));
+                pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+
+            const wavBlob = pcmToWav(pcm16, renderedBuffer.sampleRate);
+            const url = URL.createObjectURL(wavBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bangla-voice-${selectedEmotion.id}-${Date.now()}.wav`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+            const blockAlign = (numChannels * bitsPerSample) / 8;
+            const dataSize = pcm16.byteLength;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            writeAscii(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeAscii(view, 8, 'WAVE');
+            writeAscii(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeAscii(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            const pcmBytes = new Uint8Array(pcm16.buffer);
+            const targetBytes = new Uint8Array(buffer, 44);
+            targetBytes.set(pcmBytes);
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        function writeAscii(view, offset, str) {
+            for (let i = 0; i < str.length; i++) {
+                view.setUint8(offset + i, str.charCodeAt(i));
+            }
+        }
+
+        // ==========================================
+        // 7. AI TOOLS: SCRIPT POLISH, VOICE CLONE, UPLOAD & LINK
+        // ==========================================
+        async function enhanceScriptWithAI() {
+            const scriptEl = document.getElementById('scriptInput');
+            const rawText = scriptEl.value.trim();
+            if (!rawText) {
+                showStatusBanner("⚠️ পলিশ করার জন্য আগে কিছু বাংলা টেক্সট লিখুন!", "bg-amber-100");
+                return;
+            }
+            if (!ensureApiKeyOrWarn()) return;
+
+            const btn = document.getElementById('aiEnhanceBtn');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `⏳ পলিশ হচ্ছে...`;
+
+            try {
+                const key = getActiveApiKey();
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${key}`;
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Polish and format the following Bangla voiceover script for maximum naturalness in a "${selectedEmotion.label}" style. Add natural Bangla punctuation (কমা, দাঁড়ি, ড্যাশ, বিস্ময়চিহ্ন) so a Text-to-Speech voice reads it with captivating rhythm and emotion. Return ONLY the polished Bangla script without any extra commentary:\n\n${rawText}`
+                        }]
+                    }]
+                };
+
+                const res = await fetchWithRetry(url, payload);
+                const improved = res?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if (improved) {
+                    scriptEl.value = improved;
+                    updateCharCount();
+                    showStatusBanner("✨ AI দিয়ে আপনার স্ক্রিপ্টের যতিচিহ্ন ও ছন্দ নিখুঁত করা হয়েছে!", "bg-emerald-100");
+                }
+            } catch (e) {
+                showStatusBanner("⚠️ স্ক্রিপ্ট পলিশ করতে সমস্যা হয়েছে।", "bg-red-100");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // Voice Style Cloning via Microphone + Gemini Multimodal Audio Understanding
+        async function toggleVoiceCloneRecording() {
+            const statusText = document.getElementById('cloneStatusText');
+            const btnText = document.getElementById('recordBtnText');
+            const recordBtn = document.getElementById('recordCloneBtn');
+
+            if (!isRecordingClone) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    recordedChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+
+                    mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) recordedChunks.push(e.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+                        await analyzeVoiceSampleForCloning(blob, 'audio/webm');
+                    };
+
+                    mediaRecorder.start();
+                    isRecordingClone = true;
+                    btnText.textContent = "রেকর্ড থামান ও ক্লোন করুন";
+                    recordBtn.classList.replace('bg-red-500', 'bg-black');
+                    statusText.textContent = "🔴 রেকর্ডিং চলছে... স্বাভাবিক গলায় ১-২ লাইন বাংলায় কথা বলুন।";
+                } catch (err) {
+                    statusText.textContent = "⚠️ মাইক্রোফোন পারমিশন পাওয়া যায়নি।";
+                }
+            } else {
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+                isRecordingClone = false;
+                btnText.textContent = "রেকর্ড শুরু করুন";
+                recordBtn.classList.replace('bg-black', 'bg-red-500');
+                statusText.textContent = "⏳ AI আপনার কণ্ঠের টোন, পিচ ও বাচনভঙ্গি বিশ্লেষণ করছে...";
+            }
+        }
+
+        async function analyzeVoiceSampleForCloning(audioBlob, mimeType) {
+            const statusText = document.getElementById('cloneStatusText');
+            try {
+                const base64Audio = await blobToBase64Data(audioBlob);
+                const key = getActiveApiKey();
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${key}`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            {
+                                text: `Analyze the speaker's voice in this audio clip. Return a JSON object matching their vocal characteristics:
+- "gender": "Male" or "Female"
+- "recommendedVoice": one of ["Aoede", "Kore", "Leda", "Charon", "Puck", "Fenrir", "Orus", "Zephyr"]
+- "speed": number between 0.75 and 1.35
+- "pitch": integer between -4 and 4
+- "energy": integer between 20 and 95
+- "expressiveness": integer between 30 and 95
+- "styleDirective": A short English description of their speaking style, tone, cadence, and vocal warmth for a TTS engine to mimic.`
+                            },
+                            {
+                                inlineData: {
+                                    mimeType: mimeType,
+                                    data: base64Audio
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json"
+                    }
+                };
+
+                const res = await fetchWithRetry(url, payload);
+                const jsonText = res?.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(jsonText);
+
+                if (parsed.recommendedVoice) {
+                    document.getElementById('voiceSelect').value = parsed.recommendedVoice;
+                }
+                if (parsed.speed) document.getElementById('speedSlider').value = parsed.speed;
+                if (typeof parsed.pitch === 'number') document.getElementById('pitchSlider').value = parsed.pitch;
+                if (parsed.energy) document.getElementById('energySlider').value = parsed.energy;
+                if (parsed.expressiveness) document.getElementById('exprSlider').value = parsed.expressiveness;
+
+                customClonedStyleDirective = parsed.styleDirective || "";
+                lastGeneratedTextHash = ""; // Force fresh synthesis
+                updateTweakBadges();
+
+                statusText.textContent = "✅ ভয়েস স্টাইল সফলভাবে ক্লোন করা হয়েছে!";
+                showStatusBanner(`🎙️ ভয়েস ক্লোন সক্রিয়: ${parsed.styleDirective || 'আপনার কণ্ঠের প্রোফাইল সেট করা হয়েছে'}`, "bg-emerald-100");
+                switchTab('tweaks');
+            } catch (e) {
+                statusText.textContent = "⚠️ অডিও বিশ্লেষণ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।";
+            }
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const statusEl = document.getElementById('uploadStatusText');
+
+            if (file.name.endsWith('.txt')) {
+                const text = await file.text();
+                document.getElementById('scriptInput').value = text;
+                updateCharCount();
+                statusEl.textContent = `✅ "${file.name}" থেকে স্ক্রিপ্ট লোড করা হয়েছে!`;
+                showStatusBanner(`📄 "${file.name}" ফাইল থেকে স্ক্রিপ্ট লোড হয়েছে।`, "bg-emerald-100");
+            } else if (file.type.startsWith('audio/')) {
+                statusEl.textContent = `⏳ "${file.name}" অডিও থেকে কণ্ঠের স্টাইল ক্লোন করা হচ্ছে...`;
+                await analyzeVoiceSampleForCloning(file, file.type || 'audio/mp3');
+                statusEl.textContent = `✅ "${file.name}" অডিওর কণ্ঠের স্টাইল ক্লোন সম্পন্ন!`;
+            }
+        }
+
+        async function generateScriptFromLink() {
+            const input = document.getElementById('linkTopicInput').value.trim();
+            if (!input) return;
+            if (!ensureApiKeyOrWarn()) return;
+
+            const btn = document.getElementById('generateScriptFromLinkBtn');
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "অপেক্ষা করুন...";
+
+            try {
+                const key = getActiveApiKey();
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${key}`;
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Write a captivating 3-4 sentence Bangla voiceover script about the following topic or URL: "${input}". Match the tone of "${selectedEmotion.label}". Output ONLY the Bangla script text without any headings or English text.`
+                        }]
+                    }],
+                    tools: [{ "google_search": {} }]
+                };
+
+                const res = await fetchWithRetry(url, payload);
+                const text = res?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if (text) {
+                    document.getElementById('scriptInput').value = text;
+                    updateCharCount();
+                    showStatusBanner("🔗 টপিক/লিঙ্ক থেকে নতুন বাংলা ভয়েসওভার স্ক্রিপ্ট তৈরি হয়েছে!", "bg-emerald-100");
+                    switchTab('tweaks');
+                }
+            } catch (e) {
+                showStatusBanner("⚠️ স্ক্রিপ্ট তৈরি করতে সমস্যা হয়েছে।", "bg-red-100");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+
+        function blobToBase64Data(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const base64String = reader.result.split(',')[1];
+                    resolve(base64String);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // ==========================================
+        // 8. HISTORY MANAGEMENT
+        // ==========================================
+        function addHistoryItem(item) {
+            generationHistory.unshift(item);
+            if (generationHistory.length > 6) generationHistory.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const section = document.getElementById('historySection');
+            const list = document.getElementById('historyList');
+            if (generationHistory.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+            list.innerHTML = '';
+
+            generationHistory.forEach((h, idx) => {
+                const row = document.createElement('div');
+                row.className = "bg-gray-50 border-2 border-black rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs";
+                row.innerHTML = `
+                    <div class="truncate flex-1">
+                        <div class="font-bold text-black truncate">${h.script}</div>
+                        <div class="text-[11px] text-gray-500 font-semibold">${h.emotionLabel.split('(')[0]} • ${h.voiceName.split('(')[0]}</div>
+                    </div>
+                    <button type="button" class="neo-btn bg-[#2dd48f] text-black font-bold px-2.5 py-1 rounded-lg shrink-0" onclick="playHistoryItem(${idx})">
+                        ▶ শুনুন
+                    </button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function playHistoryItem(index) {
+            const item = generationHistory[index];
+            if (!item) return;
+            rawAudioBuffer = item.audioBuffer;
+            document.getElementById('saveWavBtn').disabled = false;
+            document.getElementById('audioVisualizerCard').classList.remove('hidden');
+            playDecodedBuffer(item.audioBuffer);
+        }
+
+        function clearHistory() {
+            generationHistory = [];
+            renderHistory();
+        }
+    </script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -8,11 +9,20 @@ import {
   proxyThumbnail,
   streamMediaDownload,
 } from './server/mediaDownloader';
+import {
+  handleAnalyzeVoice,
+  handleBanglaTts,
+  handleDeleteVoice,
+  handlePolishScript,
+  handleReplicateVoice,
+  handleScriptFromTopic,
+} from './server/aiTools';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.use('/api/ai', express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -359,6 +369,31 @@ app.get('/api/media/thumb', (req, res) => {
 
 app.get('/api/media/download', (req, res) => {
   void streamMediaDownload(req, res);
+});
+
+// 7b. Extensible Server-Side AI Tools API (/api/ai/*)
+app.post('/api/ai/tts', (req, res) => {
+  void handleBanglaTts(req, res);
+});
+
+app.post('/api/ai/polish', (req, res) => {
+  void handlePolishScript(req, res);
+});
+
+app.post('/api/ai/analyze-voice', (req, res) => {
+  void handleAnalyzeVoice(req, res);
+});
+
+app.post('/api/ai/replicate-voice', (req, res) => {
+  void handleReplicateVoice(req, res);
+});
+
+app.post('/api/ai/delete-voice', (req, res) => {
+  void handleDeleteVoice(req, res);
+});
+
+app.post('/api/ai/script-from-topic', (req, res) => {
+  void handleScriptFromTopic(req, res);
 });
 
 // 8. Mount Vite in dev or static files in production

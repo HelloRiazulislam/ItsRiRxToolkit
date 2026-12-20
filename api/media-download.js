@@ -84,8 +84,33 @@ function isEngagementSegment(seg) {
   );
 }
 
-function cleanSocialTitle(rawTitle) {
-  let t = String(rawTitle || '').trim();
+function shortenCaptionTitle(text, maxLen) {
+  const cleaned = String(text || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s*\*\s*/g, ' ')
+    .replace(/\s+#[\p{L}\p{N}_-]+(?=\s+#[\p{L}\p{N}_-]+|\s*$)/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^["“”'‘’`\-–—:|·•,\s]+/, '')
+    .replace(/["“”'‘’`\-–—:|·•,\s]+$/, '')
+    .trim();
+
+  if (!cleaned) return 'Video';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  const sentenceMatch = cleaned.match(/^(.{12,}?)[.।!?](?:\s|$)/);
+  if (sentenceMatch && sentenceMatch[1].trim().length <= maxLen) {
+    return sentenceMatch[1].trim();
+  }
+
+  const slice = cleaned.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—|·•\s]+$/, '').trim() || cleaned.slice(0, maxLen).trim();
+}
+
+function cleanSocialTitle(rawTitle, platform = 'other') {
+  let t = String(rawTitle || '').replace(/[\r\n\t]+/g, ' ').trim();
   if (!t) return 'Video';
   t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
   t = t.replace(
@@ -110,18 +135,26 @@ function cleanSocialTitle(rawTitle) {
     /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
     ''
   );
+  t = t.replace(
+    /^(?:ais-(?:dev|pre)-[a-z0-9-]+\.run\.app|itsrirx-?toolkit\.vercel\.app|localhost)\s*-\s*/i,
+    ''
+  );
   t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
-  return t || 'Video';
+  const maxLen = platform === 'facebook' ? 68 : 90;
+  return shortenCaptionTitle(t, maxLen) || 'Video';
 }
 
-function sanitizeFilename(name) {
-  return (
-    String(name || '')
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 110) || 'Video'
-  );
+function sanitizeFilename(name, maxLen = 68) {
+  const raw = String(name || '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return 'Video';
+  if (raw.length <= maxLen) return raw;
+  const slice = raw.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—\s]+$/, '').trim() || 'Video';
 }
 
 function getRequestDomainName(req) {
@@ -131,12 +164,16 @@ function getRequestDomainName(req) {
     String(req.headers?.['x-forwarded-host'] || req.headers?.host || 'itsrirxtoolkit.vercel.app')
       .split(',')[0]
       .trim();
-  return rawHost.replace(/:\d+$/, '').replace(/^www\./i, '') || 'itsrirxtoolkit.vercel.app';
+  const cleaned = rawHost.replace(/:\d+$/, '').replace(/^www\./i, '') || 'itsrirxtoolkit.vercel.app';
+  if (/^ais-(?:dev|pre)-.*\.run\.app$/i.test(cleaned) || cleaned.length > 36) {
+    return 'ItsRiRx';
+  }
+  return cleaned;
 }
 
-function buildDomainPrefixedFilename(domainName, rawTitle, quality, ext) {
-  const cleanTitle = sanitizeFilename(cleanSocialTitle(rawTitle));
-  const cleanDomain = sanitizeFilename(domainName);
+function buildDomainPrefixedFilename(domainName, rawTitle, quality, ext, platform = 'other') {
+  const cleanTitle = sanitizeFilename(cleanSocialTitle(rawTitle, platform), 68);
+  const cleanDomain = sanitizeFilename(domainName, 36);
   const prefix = `${cleanDomain} - `;
   const base = cleanTitle.toLowerCase().startsWith(prefix.toLowerCase())
     ? cleanTitle
@@ -307,37 +344,133 @@ function appendFbDlParamIfAppropriate(targetUrl) {
   return targetUrl;
 }
 
-async function pipeOrRedirectResponse(upstream, targetUrl, req, res, downloadFilename, ext) {
+function isLikelyGarbagePayload(buf) {
+  if (!buf || buf.length === 0) return true;
+  const head = buf.subarray(0, 64).toString('utf8').trimStart().toLowerCase();
+  return (
+    head.startsWith('<!doctype') ||
+    head.startsWith('<html') ||
+    head.startsWith('<?xml') ||
+    head.startsWith('#extm3u') ||
+    head.startsWith('{"error"') ||
+    head.startsWith('{"message"')
+  );
+}
+
+function hasValidMp3Header(buf) {
+  if (!buf || buf.length < 3) return false;
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return true;
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  return false;
+}
+
+async function pipeOrRedirectResponse(upstream, targetUrl, _req, res, downloadFilename, ext) {
   const isVercel = Boolean(process.env.VERCEL);
   const contentLen = Number(upstream.headers.get('content-length') || 0);
+  const wantsAudio = ext === 'mp3';
 
   if (isVercel && (!contentLen || contentLen > VERCEL_SAFE_PROXY_MAX_BYTES)) {
     await upstream.body?.cancel().catch(() => {});
     return res.redirect(302, appendFbDlParamIfAppropriate(targetUrl));
   }
 
+  if (!upstream.body) {
+    return res.status(502).json({ error: 'Upstream media stream was empty.' });
+  }
+
+  const reader = upstream.body.getReader();
+  const firstRead = await reader.read();
+  if (firstRead.done || !firstRead.value || firstRead.value.byteLength === 0) {
+    await reader.cancel().catch(() => {});
+    return res.status(502).json({ error: 'Upstream returned an empty file.' });
+  }
+  const firstChunk = Buffer.from(firstRead.value);
+  if (isLikelyGarbagePayload(firstChunk) || (wantsAudio && !hasValidMp3Header(firstChunk))) {
+    await reader.cancel().catch(() => {});
+    return res.status(502).json({
+      error: wantsAudio
+        ? 'Upstream returned an invalid audio file instead of MP3.'
+        : 'Upstream returned an invalid video response.',
+    });
+  }
+
   res.setHeader(
     'Content-Disposition',
     `attachment; filename*=UTF-8''${encodeURIComponent(downloadFilename)}`
   );
-  res.setHeader('Content-Type', ext === 'mp3' ? 'audio/mpeg' : 'video/mp4');
+  res.setHeader('Content-Type', wantsAudio ? 'audio/mpeg' : 'video/mp4');
   if (contentLen > 0) {
     res.setHeader('Content-Length', String(contentLen));
   }
 
-  const reader = upstream.body.getReader();
-  req.on('close', () => {
-    reader.cancel().catch(() => {});
-  });
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      res.write(Buffer.from(value));
+  let aborted = false;
+  const onResClose = () => {
+    if (!res.writableEnded) {
+      aborted = true;
+      reader.cancel().catch(() => {});
     }
+  };
+  res.on('close', onResClose);
+
+  try {
+    res.write(firstChunk);
+    while (!aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && !aborted) {
+        res.write(Buffer.from(value));
+      }
+    }
+    if (!res.writableEnded) {
+      return res.end();
+    }
+  } finally {
+    res.off('close', onResClose);
   }
-  return res.end();
+}
+
+function isAudioMimeOrUrl(contentType, targetUrl) {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.startsWith('video/')) return false;
+  if (ct.startsWith('audio/')) return true;
+  if (ct.includes('octet-stream') || !ct) {
+    return /\.(mp3|m4a|aac|ogg|opus|wav)(\?|$)/i.test(targetUrl);
+  }
+  return false;
+}
+
+async function findCliptoAudioUrl(sourceUrl) {
+  try {
+    const resp = await fetch('https://www.clipto.com/api/youtube', {
+      method: 'POST',
+      headers: {
+        'User-Agent': FIREFOX_UA,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Referer: 'https://www.clipto.com/',
+      },
+      body: JSON.stringify({ url: sourceUrl }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!resp.ok) return null;
+    const d = await resp.json();
+    if (!d?.success || !Array.isArray(d.medias)) return null;
+    const audio = d.medias.find((m) => {
+      if (!m?.url || !String(m.url).startsWith('http')) return false;
+      const extLower = String(m.extension || '').toLowerCase();
+      const qLower = String(m.quality || '').toLowerCase();
+      return (
+        m.type === 'audio' ||
+        Boolean(m.is_audio) ||
+        extLower === 'mp3' ||
+        extLower === 'm4a' ||
+        qLower.includes('audio')
+      );
+    });
+    return audio?.url || null;
+  } catch {
+    return null;
+  }
 }
 
 export default async function handler(req, res) {
@@ -346,13 +479,20 @@ export default async function handler(req, res) {
   const preparedUrl = String(req.query?.preparedUrl || '').trim();
   const ext = String(req.query?.ext || 'mp4').toLowerCase() === 'mp3' ? 'mp3' : 'mp4';
   const mode = String(req.query?.mode || 'video') === 'audio' ? 'audio' : 'video';
+  const wantsAudio = ext === 'mp3' || mode === 'audio';
   const quality = String(req.query?.quality || 'HD').replace(/[^a-zA-Z0-9_-]/g, '');
   const domainName = getRequestDomainName(req);
+  const srcLower = rawUrl.toLowerCase();
+  const platform =
+    srcLower.includes('facebook.com') || srcLower.includes('fb.watch') || srcLower.includes('fb.com')
+      ? 'facebook'
+      : 'other';
   const downloadFilename = buildDomainPrefixedFilename(
     domainName,
     String(req.query?.title || 'Video'),
     quality,
-    ext
+    ext,
+    platform
   );
 
   try {
@@ -370,12 +510,13 @@ export default async function handler(req, res) {
       });
 
       const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
-      if (
+      const isValidStream =
         upstream.ok &&
         upstream.body &&
         !contentType.includes('text/html') &&
-        !contentType.includes('application/json')
-      ) {
+        !contentType.includes('application/json');
+
+      if (isValidStream && (!wantsAudio || isAudioMimeOrUrl(contentType, streamUrlStr))) {
         return await pipeOrRedirectResponse(
           upstream,
           streamUrlStr,
@@ -385,46 +526,96 @@ export default async function handler(req, res) {
           ext
         );
       }
+      await upstream.body?.cancel().catch(() => {});
     }
 
-    // 2. Direct YouTube MP4 & MP3 fallback conversion
+    // 2. Source URL fallback conversion (Clipto native audio across platforms + YouTube MP3/MP4)
     if (rawUrl) {
       const parsedSource = validatePublicMediaUrl(rawUrl).toString();
+      const isYouTube =
+        parsedSource.includes('youtube.com') ||
+        parsedSource.includes('youtu.be') ||
+        parsedSource.includes('youtube-nocookie.com');
 
-      if (ext === 'mp3' || mode === 'audio') {
-        const cliptoMp3 = await fetchCliptoYouTubeMp3Response(parsedSource);
-        if (cliptoMp3) {
-          return await pipeOrRedirectResponse(
-            cliptoMp3,
-            parsedSource,
-            req,
-            res,
-            downloadFilename,
-            'mp3'
-          );
+      if (wantsAudio && !isYouTube) {
+        const cliptoAudioUrl = await findCliptoAudioUrl(parsedSource);
+        if (cliptoAudioUrl) {
+          const parsedAudio = validatePublicMediaUrl(cliptoAudioUrl).toString();
+          const upstream = await safeFetch(parsedAudio, {
+            headers: { 'User-Agent': FIREFOX_UA, Referer: parsedSource },
+            signal: AbortSignal.timeout(25000),
+          });
+          const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+          if (
+            upstream.ok &&
+            upstream.body &&
+            !ct.includes('text/html') &&
+            !ct.includes('application/json') &&
+            isAudioMimeOrUrl(ct, parsedAudio)
+          ) {
+            return await pipeOrRedirectResponse(
+              upstream,
+              parsedAudio,
+              req,
+              res,
+              downloadFilename,
+              'mp3'
+            );
+          }
+          await upstream.body?.cancel().catch(() => {});
         }
       }
 
-      const tubeUrl = await resolveTubeApiDownloadUrl(
-        parsedSource,
-        ext === 'mp3' || mode === 'audio' ? 'mp3' : 'mp4'
-      );
-      if (tubeUrl) {
-        const upstream = await safeFetch(tubeUrl, {
-          headers: { 'User-Agent': FIREFOX_UA },
-          signal: AbortSignal.timeout(25000),
-        });
-        const ct = (upstream.headers.get('content-type') || '').toLowerCase();
-        if (upstream.ok && upstream.body && !ct.includes('text/html')) {
-          return await pipeOrRedirectResponse(
-            upstream,
-            tubeUrl,
-            req,
-            res,
-            downloadFilename,
-            ext
-          );
+      if (wantsAudio && isYouTube) {
+        const cliptoMp3 = await fetchCliptoYouTubeMp3Response(parsedSource);
+        if (cliptoMp3) {
+          const ct = (cliptoMp3.headers.get('content-type') || '').toLowerCase();
+          if (!ct.startsWith('video/')) {
+            return await pipeOrRedirectResponse(
+              cliptoMp3,
+              parsedSource,
+              req,
+              res,
+              downloadFilename,
+              'mp3'
+            );
+          }
+          await cliptoMp3.body?.cancel().catch(() => {});
         }
+      }
+
+      if (isYouTube) {
+        const tubeUrl = await resolveTubeApiDownloadUrl(parsedSource, wantsAudio ? 'mp3' : 'mp4');
+        if (tubeUrl) {
+          const upstream = await safeFetch(tubeUrl, {
+            headers: { 'User-Agent': FIREFOX_UA },
+            signal: AbortSignal.timeout(25000),
+          });
+          const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+          if (
+            upstream.ok &&
+            upstream.body &&
+            !ct.includes('text/html') &&
+            (!wantsAudio || !ct.startsWith('video/'))
+          ) {
+            return await pipeOrRedirectResponse(
+              upstream,
+              tubeUrl,
+              req,
+              res,
+              downloadFilename,
+              ext
+            );
+          }
+          await upstream.body?.cancel().catch(() => {});
+        }
+      }
+
+      if (wantsAudio && !isYouTube) {
+        return res.status(422).json({
+          error:
+            'MP3 audio extraction for this link requires the server FFmpeg engine. Please try the MP4 download or use a YouTube/TikTok link.',
+        });
       }
     }
 

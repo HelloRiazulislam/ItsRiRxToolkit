@@ -1,0 +1,647 @@
+import { GoogleGenAI } from '@google/genai';
+
+const apiKey = process.env.GEMINI_API_KEY || '';
+
+const ai = new GoogleGenAI({
+  apiKey,
+  httpOptions: { timeout: 30_000, headers: { 'User-Agent': 'aistudio-build' } },
+});
+
+const audioAi = new GoogleGenAI({
+  apiKey,
+  apiVersion: 'v1beta',
+  httpOptions: { timeout: 60_000, headers: { 'User-Agent': 'aistudio-build' } },
+});
+
+const ALLOWED_VOICES = [
+  'Aoede',
+  'Kore',
+  'Leda',
+  'Charon',
+  'Puck',
+  'Fenrir',
+  'Orus',
+  'Zephyr',
+];
+
+const EMOTION_PROMPTS = {
+  auto: {
+    label: 'স্বয়ংক্রিয় আবেগ (Auto Emotion)',
+    prompt:
+      'Read this Bangla text naturally, automatically adapting your emotional inflection, pauses, and tone to match the meaning and context of the sentences.',
+  },
+  neutral: {
+    label: 'সাধারণ আলাপ (Neutral Talk)',
+    prompt:
+      'Speak in a natural, conversational, everyday friendly Bangla tone, like talking casually to a friend.',
+  },
+  news: {
+    label: 'সংবাদ পাঠ (News Reading)',
+    prompt:
+      'Deliver this in a professional Bangladeshi television news anchor style—clear, authoritative, articulate, objective, and well-paced.',
+  },
+  presentation: {
+    label: 'উপস্থাপনা (Presentation Tone)',
+    prompt:
+      'Speak like a charismatic stage host or professional presenter in Bangla—engaging, confident, polished, and welcoming.',
+  },
+  explaining: {
+    label: 'ব্যাখ্যামূলক (Explaining Tone)',
+    prompt:
+      'Speak like a knowledgeable educator or documentary explainer in Bangla—clear, articulate, emphasizing key points thoughtfully so the listener understands easily.',
+  },
+  happy: {
+    label: 'সুখী (Happy)',
+    prompt: 'Speak with a warm, cheerful, smiling, and happy emotional tone in Bangla.',
+  },
+  sad: {
+    label: 'দুঃখিত (Sad)',
+    prompt:
+      'Speak in a melancholic, emotional, sorrowful, and heavy-hearted Bangla tone with gentle pauses.',
+  },
+  angry: {
+    label: 'রাগান্বিত (Angry)',
+    prompt: 'Speak in an intense, firm, indignant, and angry Bangla tone with strong emphasis.',
+  },
+  surprised: {
+    label: 'অবাক (Surprised)',
+    prompt: 'Speak with a sense of astonishment, wonder, shock, and disbelief in Bangla!',
+  },
+  storytelling: {
+    label: 'গল্প বলা (Storytelling)',
+    prompt:
+      'Narrate this like a master Bangla audiobook storyteller—immersive, expressive, painting a vivid picture with dramatic pacing.',
+  },
+  mayajaal: {
+    label: 'মায়াজাল স্টাইল (Mayajaal Style)',
+    prompt:
+      'Narrate in the iconic Bangladeshi "Mayajaal" YouTube channel voiceover style: deeply mysterious, thrilling, suspenseful, dynamic pitch inflections at the end of clauses, gripping curiosity hook, keeping the listener on the edge of their seat!',
+  },
+  excited: {
+    label: 'আনন্দিত (Excited)',
+    prompt: 'Speak with high enthusiasm, thrilling energy, and celebratory excitement in Bangla!',
+  },
+  whispering: {
+    label: 'ফিসফিস (Whispering)',
+    prompt: 'Speak in a soft, hushed, secretive whisper-like intimate Bangla voice.',
+  },
+  formal: {
+    label: 'আনুষ্ঠানিক (Formal)',
+    prompt: 'Speak in a dignified, respectful, formal standard Bangla (প্রমিত বাংলা) announcement tone.',
+  },
+};
+
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/mp3',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/m4a',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/flac',
+]);
+
+const CUSTOM_VOICE_ID_RE = /^(voice|voicekey)_[a-zA-Z0-9_-]{4,128}$/;
+const STORED_VOICE_ID_RE = /^voice_[a-zA-Z0-9_-]{4,128}$/;
+
+function clamp(num, min, max, fallback) {
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+function sanitizeControlText(value, maxLen) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, maxLen);
+}
+
+function normalizeAudioMime(raw) {
+  const rawMime = typeof raw === 'string' ? raw.split(';')[0].trim().toLowerCase() : 'audio/webm';
+  const normalized =
+    rawMime === 'audio/x-m4a' || rawMime === 'audio/m4a'
+      ? 'audio/mp4'
+      : rawMime === 'audio/x-wav' || rawMime === 'audio/wave'
+      ? 'audio/wav'
+      : rawMime === 'audio/mp3'
+      ? 'audio/mpeg'
+      : rawMime;
+  return ALLOWED_AUDIO_MIMES.has(normalized) ? normalized : 'audio/webm';
+}
+
+function validateAudioBase64(raw) {
+  const rawStr = typeof raw === 'string' ? raw.trim() : '';
+  if (!rawStr || rawStr.length > 8_500_000) return null;
+  const clean = rawStr.replace(/^data:[^;]+;base64,/, '');
+  if (!clean || !/^[A-Za-z0-9+/=]+$/.test(clean)) return null;
+  return clean;
+}
+
+async function fetchVoicesApi(apiKeyValue, method, pathSuffix, body, timeoutMs = 60_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices${pathSuffix}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKeyValue,
+        'User-Agent': 'aistudio-build',
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = {};
+    }
+    return { ok: res.ok, status: res.status, data, rawText };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sendError(res, err, fallbackMessage) {
+  const rawStatus =
+    typeof err?.status === 'number'
+      ? err.status
+      : typeof err?.code === 'number' && err.code >= 400 && err.code < 600
+      ? err.code
+      : 500;
+  const safeStatus = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
+  console.error('[Vercel AI Error]', { status: safeStatus, name: err?.name || 'Error' });
+
+  const msgLower = String(err?.message || '').toLowerCase();
+  const isTimeout =
+    err?.name === 'AbortError' ||
+    msgLower.includes('timeout') ||
+    msgLower.includes('timed out') ||
+    msgLower.includes('etimedout') ||
+    msgLower.includes('aborted');
+
+  if (isTimeout) {
+    return res.status(504).json({
+      error: 'AI সার্ভার থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে ছোট (৫-১৫ সেকেন্ডের) অডিও দিয়ে আবার চেষ্টা করুন।',
+    });
+  }
+  if (safeStatus === 400 && msgLower.includes('api key')) {
+    return res.status(401).json({
+      error: 'আপনার দেওয়া Gemini API Key-টি সঠিক নয়। অনুগ্রহ করে কী-টি যাচাই করুন।',
+    });
+  }
+  if (safeStatus === 401 || safeStatus === 403) {
+    return res.status(safeStatus).json({
+      error: 'Gemini API অনুমোদন ব্যর্থ হয়েছে। অনুগ্রহ করে আপনার API Key যাচাই করুন।',
+    });
+  }
+  if (safeStatus === 429) {
+    return res.status(429).json({
+      error: 'API কোটা বা রেট লিমিট শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা নতুন API Key ব্যবহার করুন।',
+    });
+  }
+  return res.status(safeStatus).json({ error: fallbackMessage });
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  const rawHeaderKey = req.headers?.['x-gemini-api-key'];
+  const headerKey = (Array.isArray(rawHeaderKey) ? rawHeaderKey[0] : rawHeaderKey || '').trim();
+  if (headerKey && (headerKey.length < 16 || headerKey.length > 256 || /[\s\u0000-\u001F\u007F]/.test(headerKey))) {
+    return res.status(400).json({ error: 'প্রদত্ত Gemini API Key-এর ফরম্যাট সঠিক নয়।' });
+  }
+
+  let textClient = ai;
+  let audioClient = audioAi;
+  let activeApiKey = headerKey || (process.env.GEMINI_API_KEY || '').trim();
+
+  if (headerKey) {
+    textClient = new GoogleGenAI({
+      apiKey: headerKey,
+      httpOptions: { timeout: 30_000, headers: { 'User-Agent': 'aistudio-build' } },
+    });
+    audioClient = new GoogleGenAI({
+      apiKey: headerKey,
+      apiVersion: 'v1beta',
+      httpOptions: { timeout: 60_000, headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  } else if (!activeApiKey) {
+    return res.status(401).json({
+      error: 'ভয়েস তৈরি করতে আপনার নিজের Gemini API Key বক্সে বসান। নিচের বাটন থেকে Google AI Studio-তে গিয়ে ফ্রি কী নিতে পারবেন।',
+    });
+  }
+
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  body = body || {};
+
+  const action = String(req.query?.action || '').trim().toLowerCase();
+
+  try {
+    if (action === 'tts') {
+      const script = sanitizeControlText(body.script, 4000);
+      if (!script) {
+        return res.status(400).json({ error: 'অনুগ্রহ করে প্রথমে বাংলা টেক্সট লিখুন।' });
+      }
+      const requestedVoice = typeof body.voiceName === 'string' ? body.voiceName.trim() : '';
+      const isCustomVoiceId = CUSTOM_VOICE_ID_RE.test(requestedVoice);
+      const voiceName = isCustomVoiceId
+        ? requestedVoice
+        : ALLOWED_VOICES.includes(requestedVoice)
+        ? requestedVoice
+        : 'Aoede';
+      const emotion = EMOTION_PROMPTS[body.emotionId] || EMOTION_PROMPTS.auto;
+      const speedVal = clamp(Number(body.speed), 0.6, 1.5, 1.0);
+      const energyVal = clamp(Number(body.energy), 0, 100, 50);
+      const exprVal = clamp(Number(body.expressiveness), 0, 100, 75);
+      const requestedMode = body.mode === 'clone' ? 'clone' : 'preset';
+      const cloneDirective = sanitizeControlText(body.cloneStyleDirective, 400);
+
+      if (requestedMode === 'clone' && !cloneDirective && !isCustomVoiceId) {
+        return res.status(400).json({
+          error: 'ক্লোন ভয়েস তৈরি করতে আগে একটি কণ্ঠ রেকর্ড করুন অথবা অডিও ফাইল আপলোড করুন।',
+        });
+      }
+
+      let energyInstruction = 'balanced vocal energy';
+      if (energyVal < 35) energyInstruction = 'soft, gentle, low-key vocal projection';
+      else if (energyVal > 70)
+        energyInstruction = 'high-energy, powerful, dynamic, and projecting voice';
+
+      let exprInstruction = 'natural emotional expressiveness';
+      if (exprVal < 35) exprInstruction = 'steady, composed, even-toned delivery';
+      else if (exprVal >= 70 && exprVal < 90)
+        exprInstruction = 'richly expressive, vivid emotional modulation and natural Bangla pauses';
+      else if (exprVal >= 90)
+        exprInstruction = 'highly dramatic, hyper-expressive, theatrical vocal inflection';
+
+      let paceInstruction = 'normal speaking pace';
+      if (speedVal < 0.9) paceInstruction = 'deliberate, slightly slower pace';
+      else if (speedVal > 1.15) paceInstruction = 'brisk, energetic, faster pace';
+
+      const styleParts =
+        requestedMode === 'clone'
+          ? [
+              'Perform with authentic Bangladeshi Bangla pronunciation (প্রমিত বাংলা উচ্চারণ).',
+              cloneDirective
+                ? `Emulate this exact speaker cadence and delivery style faithfully: ${cloneDirective}.`
+                : 'Speak naturally in the exact cloned speaker voice and rhythm.',
+              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}.`,
+            ]
+          : [
+              'Perform with authentic Bangladeshi Bangla pronunciation (প্রমিত বাংলা উচ্চারণ).',
+              emotion.prompt,
+              `Use ${energyInstruction}, ${exprInstruction}, and a ${paceInstruction}.`,
+            ];
+
+      const ttsModel = isCustomVoiceId ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts';
+
+      const interaction = await audioClient.interactions.create({
+        model: ttsModel,
+        input: [
+          {
+            type: 'text',
+            text: script,
+            annotations: [{ type: 'speech_metadata', style: styleParts.join(' ') }],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: { speech_config: [{ voice: voiceName }] },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        return res.status(502).json({ error: 'অডিও ডেটা পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });
+      }
+      return res.status(200).json({
+        audioBase64: audio.data,
+        mimeType: audio.mime_type || 'audio/wav',
+      });
+    }
+
+    if (action === 'polish') {
+      const script = sanitizeControlText(body.script, 4000);
+      if (!script) {
+        return res.status(400).json({ error: 'পলিশ করার জন্য আগে কিছু বাংলা টেক্সট লিখুন।' });
+      }
+      const emotionLabel = (EMOTION_PROMPTS[body.emotionId] || EMOTION_PROMPTS.auto).label;
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-3.5-flash-lite',
+        input: `Polish and format the following Bangla voiceover script for maximum naturalness in a "${emotionLabel}" style. Add natural Bangla punctuation (কমা, দাঁড়ি, ড্যাশ, বিস্ময়চিহ্ন) so a Text-to-Speech voice reads it with captivating rhythm and emotion. Return ONLY the polished Bangla script without any extra commentary:\n\n${script}`,
+        generation_config: { thinking_level: 'minimal' },
+        store: false,
+      });
+      const improved = interaction.output_text?.trim();
+      if (!improved) {
+        return res.status(502).json({ error: 'পলিশ করা স্ক্রিপ্ট পাওয়া যায়নি।' });
+      }
+      return res.status(200).json({ script: improved });
+    }
+
+    if (action === 'analyze-voice') {
+      const cleanBase64 = validateAudioBase64(body.audioBase64);
+      if (!cleanBase64) {
+        return res.status(400).json({ error: 'অডিও ফাইলটি খালি বা অনেক বড় (সর্বোচ্চ ৬ এমবি অডিও দিন)।' });
+      }
+      const safeMime = normalizeAudioMime(body.mimeType);
+      const previousVoiceId = typeof body.previousVoiceId === 'string' ? body.previousVoiceId.trim() : '';
+
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-3.5-flash-lite',
+        input: [
+          { type: 'audio', data: cleanBase64, mime_type: safeMime },
+          {
+            type: 'text',
+            text: `Listen closely to the speaker's actual physical voice in this audio clip (do NOT name any real person or celebrity). Analyze their perceived age range, gender, pitch register (deep bass, baritone, tenor, alto, soprano), vocal resonance (chest, warm, bright, nasal, booming), texture (smooth, crisp, gravelly, raspy, husky, breathy), regional South Asian accent traits, speaking rhythm, pause style, and authority/warmth.
+Return ONLY a valid JSON object:
+- "gender": "Male" or "Female"
+- "recommendedVoice": closest fallback preset from ["Aoede", "Kore", "Leda", "Charon", "Puck", "Fenrir", "Orus", "Zephyr"]
+- "speed": number between 0.75 and 1.35
+- "pitch": integer between -4 and 4
+- "energy": integer between 20 and 95
+- "expressiveness": integer between 30 and 95
+- "voiceDesignPrompt": A rich, concrete 2-sentence English acoustic voice-design description (age, gender, pitch register, resonance, vocal texture, accent, baseline cadence) with NO real names or copyrighted personas, suitable for synthesizing a brand-new matching voice.
+- "styleDirective": A concise 1-sentence English delivery directive describing speaking cadence, pauses, emphasis, and emotional tone.`,
+          },
+        ],
+        generation_config: { thinking_level: 'minimal' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              gender: { type: 'string', enum: ['Male', 'Female'] },
+              recommendedVoice: { type: 'string', enum: ALLOWED_VOICES },
+              speed: { type: 'number' },
+              pitch: { type: 'integer' },
+              energy: { type: 'integer' },
+              expressiveness: { type: 'integer' },
+              voiceDesignPrompt: { type: 'string' },
+              styleDirective: { type: 'string' },
+            },
+            required: ['gender', 'recommendedVoice', 'speed', 'pitch', 'energy', 'expressiveness', 'voiceDesignPrompt', 'styleDirective'],
+          },
+        },
+        store: false,
+      });
+
+      const rawJsonText = interaction.output_text?.trim();
+      if (!rawJsonText) {
+        return res.status(502).json({ error: 'ভয়েস বিশ্লেষণের ফলাফল পাওয়া যায়নি।' });
+      }
+      const cleanedJson = rawJsonText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch {
+        return res.status(502).json({
+          error: 'অডিও বিশ্লেষণের ডেটা সঠিক ফরম্যাটে আসেনি। অনুগ্রহ করে পরিষ্কার ৫-১০ সেকেন্ডের অডিও দিয়ে আবার চেষ্টা করুন।',
+        });
+      }
+
+      const voiceDesignPrompt = sanitizeControlText(parsed.voiceDesignPrompt, 500);
+      const styleDirective = sanitizeControlText(parsed.styleDirective, 400);
+
+      if (STORED_VOICE_ID_RE.test(previousVoiceId)) {
+        fetchVoicesApi(activeApiKey, 'DELETE', `/${previousVoiceId}`, undefined, 10_000).catch(() => {});
+      }
+
+      let customVoiceId = null;
+      let cloneType = 'style-fallback';
+      let notice = '';
+
+      if (voiceDesignPrompt) {
+        try {
+          const voiceRes = await fetchVoicesApi(
+            activeApiKey,
+            'POST',
+            '',
+            {
+              store: true,
+              voice: {
+                model: 'gemini-3.8-flash-tts',
+                type: 'prompted',
+                display_name: `RiRx Custom ${Date.now()}`,
+                prompted: { input: voiceDesignPrompt },
+              },
+            },
+            55_000
+          );
+          const createdId = typeof voiceRes.data?.id === 'string' ? voiceRes.data.id.trim() : '';
+          if (voiceRes.ok && CUSTOM_VOICE_ID_RE.test(createdId)) {
+            customVoiceId = createdId;
+            cloneType = 'designed';
+          } else {
+            notice =
+              voiceRes.status === 403 || voiceRes.status === 429
+                ? 'কাস্টম ভয়েস API লিমিট বা পারমিশনের কারণে নিকটতম স্টাইল-ম্যাচ ভয়েস ব্যবহার করা হচ্ছে।'
+                : 'কাস্টম ভয়েস তৈরি করা যায়নি, তাই নিকটতম প্রিসেট স্টাইল ম্যাচ ব্যবহার করা হচ্ছে।';
+          }
+        } catch {
+          notice = 'কাস্টম ভয়েস সার্ভার ধীর থাকায় নিকটতম প্রিসেট স্টাইল ম্যাচ ব্যবহার করা হচ্ছে।';
+        }
+      }
+
+      return res.status(200).json({
+        gender: parsed.gender === 'Male' ? 'Male' : 'Female',
+        recommendedVoice: ALLOWED_VOICES.includes(parsed.recommendedVoice) ? parsed.recommendedVoice : 'Aoede',
+        customVoiceId,
+        cloneType,
+        speed: Number(clamp(Number(parsed.speed), 0.75, 1.35, 1.0).toFixed(2)),
+        pitch: Math.round(clamp(Number(parsed.pitch), -4, 4, 0)),
+        energy: Math.round(clamp(Number(parsed.energy), 20, 95, 55)),
+        expressiveness: Math.round(clamp(Number(parsed.expressiveness), 30, 95, 75)),
+        voiceDesignPrompt,
+        styleDirective,
+        notice,
+      });
+    }
+
+    if (action === 'replicate-voice') {
+      const sourceBase64 = validateAudioBase64(body.sourceAudioBase64);
+      const consentBase64 = validateAudioBase64(body.consentAudioBase64);
+      if (!sourceBase64) {
+        return res.status(400).json({ error: 'অনুগ্রহ করে প্রথমে রেফারেন্স অডিও (১০–৩০ সেকেন্ড) দিন।' });
+      }
+      if (!consentBase64) {
+        return res.status(400).json({
+          error: 'আসল ভয়েস ক্লোন করতে একই ব্যক্তির কণ্ঠে সম্মতি (Consent) রেকর্ডিং দেওয়া আবশ্যক।',
+        });
+      }
+      const sourceMime = normalizeAudioMime(body.sourceMimeType);
+      const consentMime = normalizeAudioMime(body.consentMimeType);
+      const displayName = sanitizeControlText(body.displayName, 60) || `RiRx Clone ${Date.now()}`;
+
+      let voiceRes = await fetchVoicesApi(
+        activeApiKey,
+        'POST',
+        '',
+        {
+          store: false,
+          voice: {
+            model: 'gemini-3.8-flash-tts',
+            type: 'replicated',
+            display_name: displayName,
+            replicated: {
+              source_audio: { mime_type: sourceMime, data: sourceBase64 },
+              consent_audio: { mime_type: consentMime, data: consentBase64 },
+            },
+          },
+        },
+        60_000
+      );
+
+      const errMsgRaw = String(voiceRes.data?.error?.message || voiceRes.rawText || '');
+      if (!voiceRes.ok && voiceRes.status === 400 && errMsgRaw.toLowerCase().includes('store=true')) {
+        voiceRes = await fetchVoicesApi(
+          activeApiKey,
+          'POST',
+          '',
+          {
+            store: true,
+            voice: {
+              model: 'gemini-3.8-flash-tts',
+              type: 'replicated',
+              display_name: displayName,
+              replicated: {
+                source_audio: { mime_type: sourceMime, data: sourceBase64 },
+                consent_audio: { mime_type: consentMime, data: consentBase64 },
+              },
+            },
+          },
+          60_000
+        );
+      }
+
+      if (!voiceRes.ok) {
+        const msgLower = String(voiceRes.data?.error?.message || voiceRes.rawText || '').toLowerCase();
+        if (voiceRes.status === 401 || voiceRes.status === 403) {
+          return res.status(voiceRes.status).json({
+            error: 'আসল ভয়েস ক্লোন (Replication) করতে Google AI Studio-এর Paid Tier (Tier 1+) Gemini API Key প্রয়োজন।',
+          });
+        }
+        if (voiceRes.status === 429) {
+          return res.status(429).json({
+            error: 'API কোটা বা ভয়েস লিমিট পূর্ণ হয়ে গেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+          });
+        }
+        if (msgLower.includes('consent') || msgLower.includes('mismatch') || msgLower.includes('speaker')) {
+          return res.status(400).json({
+            error: 'সম্মতি অডিও (Consent) যাচাই ব্যর্থ হয়েছে। দুটি রেকর্ডিংই একই ব্যক্তির কণ্ঠে স্পষ্টভাবে দিয়ে আবার চেষ্টা করুন।',
+          });
+        }
+        if (msgLower.includes('synthid') || msgLower.includes('synthetic') || msgLower.includes('watermark')) {
+          return res.status(400).json({
+            error: 'AI-জেনারেটেড বা ওয়াটারমার্কযুক্ত অডিও ক্লোন করা যায় না। আসল মানুষের রেকর্ডিং দিন।',
+          });
+        }
+        return res.status(400).json({
+          error: 'ভয়েস রেপ্লিকেশন ব্যর্থ হয়েছে। পরিষ্কার ১০–৩০ সেকেন্ডের আসল মানুষের অডিও এবং একই ব্যক্তির সম্মতি রেকর্ডিং দিন।',
+        });
+      }
+
+      const createdId =
+        typeof voiceRes.data?.id === 'string'
+          ? voiceRes.data.id.trim()
+          : typeof voiceRes.data?.voice_key === 'string'
+          ? voiceRes.data.voice_key.trim()
+          : typeof voiceRes.data?.key === 'string'
+          ? voiceRes.data.key.trim()
+          : '';
+      if (!createdId) {
+        return res.status(502).json({ error: 'ক্লোনড ভয়েস আইডি পাওয়া যায়নি। আবার চেষ্টা করুন।' });
+      }
+      return res.status(200).json({
+        customVoiceId: createdId,
+        cloneType: 'replicated',
+        gender: 'Male',
+        recommendedVoice: 'Charon',
+        speed: 1.0,
+        pitch: 0,
+        energy: 60,
+        expressiveness: 75,
+        voiceDesignPrompt: '',
+        styleDirective: 'Preserve the exact replicated speaker vocal identity and natural cadence.',
+        notice: '',
+      });
+    }
+
+    if (action === 'delete-voice') {
+      const voiceId = typeof body.voiceId === 'string' ? body.voiceId.trim() : '';
+      if (!STORED_VOICE_ID_RE.test(voiceId)) {
+        return res.status(200).json({ deleted: false });
+      }
+      try {
+        const delRes = await fetchVoicesApi(activeApiKey, 'DELETE', `/${voiceId}`, undefined, 15_000);
+        return res.status(200).json({ deleted: delRes.ok });
+      } catch {
+        return res.status(200).json({ deleted: false });
+      }
+    }
+
+    if (action === 'script-from-topic') {
+      const topic = sanitizeControlText(body.topic, 500);
+      if (!topic || topic.length < 2) {
+        return res.status(400).json({ error: 'অনুগ্রহ করে একটি টপিক বা লিঙ্ক লিখুন।' });
+      }
+      const emotionLabel = (EMOTION_PROMPTS[body.emotionId] || EMOTION_PROMPTS.auto).label;
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-helium',
+        input: `Write a captivating 3-4 sentence Bangla voiceover script about the following topic or URL: "${topic}". Match the tone of "${emotionLabel}". Output ONLY the Bangla script text without any headings or English text.`,
+        tools: [{ type: 'google_search' }],
+        generation_config: { thinking_level: 'minimal' },
+        store: false,
+      });
+      const script = interaction.output_text?.trim();
+      if (!script) {
+        return res.status(502).json({ error: 'স্ক্রিপ্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।' });
+      }
+      const sources = [];
+      const seenUrls = new Set();
+      for (const step of interaction.steps ?? []) {
+        if (step.type === 'model_output') {
+          for (const block of step.content ?? []) {
+            if (block.type === 'text') {
+              for (const ann of block.annotations ?? []) {
+                if (
+                  ann.type === 'url_citation' &&
+                  typeof ann.url === 'string' &&
+                  /^https?:\/\//i.test(ann.url) &&
+                  !seenUrls.has(ann.url)
+                ) {
+                  seenUrls.add(ann.url);
+                  sources.push({ url: ann.url, title: typeof ann.title === 'string' ? ann.title : undefined });
+                }
+              }
+            }
+          }
+        }
+      }
+      return res.status(200).json({ script, sources });
+    }
+
+    return res.status(404).json({ error: 'Unknown AI action.' });
+  } catch (err) {
+    return sendError(res, err, 'AI অনুরোধ সম্পন্ন করতে সমস্যা হয়েছে।');
+  }
+}

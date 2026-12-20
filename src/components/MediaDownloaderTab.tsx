@@ -76,8 +76,33 @@ function isEngagementSegment(seg: string): boolean {
   );
 }
 
-function cleanSocialTitle(rawTitle: string, author = ''): string {
-  let t = String(rawTitle || '').trim();
+function shortenCaptionTitle(text: string, maxLen: number): string {
+  const cleaned = String(text || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s*\*\s*/g, ' ')
+    .replace(/\s+#[\p{L}\p{N}_-]+(?=\s+#[\p{L}\p{N}_-]+|\s*$)/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^["“”'‘’`\-–—:|·•,\s]+/, '')
+    .replace(/["“”'‘’`\-–—:|·•,\s]+$/, '')
+    .trim();
+
+  if (!cleaned) return 'Video';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  const sentenceMatch = cleaned.match(/^(.{12,}?)[.।!?](?:\s|$)/);
+  if (sentenceMatch && sentenceMatch[1].trim().length <= maxLen) {
+    return sentenceMatch[1].trim();
+  }
+
+  const slice = cleaned.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[.,;:!\-–—|·•\s]+$/, '').trim() || cleaned.slice(0, maxLen).trim();
+}
+
+function cleanSocialTitle(rawTitle: string, author = '', platform: MediaPlatform = 'other'): string {
+  let t = String(rawTitle || '').replace(/[\r\n\t]+/g, ' ').trim();
   if (!t) return 'Video';
   t = t.replace(/\s*\|\s*(?:Facebook|Instagram|TikTok|YouTube)$/i, '').trim();
   t = t.replace(
@@ -109,19 +134,31 @@ function cleanSocialTitle(rawTitle: string, author = ''): string {
     /^(?:[\d.,]+[KMBkmb]?\s*(?:views?|reactions?|likes?|shares?|comments?|plays?)\s*[·•,\-|]*\s*)+/i,
     ''
   );
+  t = t.replace(
+    /^(?:ais-(?:dev|pre)-[a-z0-9-]+\.run\.app|itsrirx-?toolkit\.vercel\.app|localhost)\s*-\s*/i,
+    ''
+  );
   t = t.replace(/^["“”']+/, '').replace(/["“”']+$/, '').trim();
-  return t || 'Video';
+  const maxLen = platform === 'facebook' ? 68 : 90;
+  return shortenCaptionTitle(t, maxLen) || 'Video';
 }
 
 function getAccessDomainName(): string {
   if (typeof window === 'undefined') return 'itsrirxtoolkit.vercel.app';
-  const host = window.location.hostname.replace(/^www\./i, '').trim();
-  return host || 'itsrirxtoolkit.vercel.app';
+  const host = window.location.hostname.replace(/^www\./i, '').trim() || 'itsrirxtoolkit.vercel.app';
+  if (/^ais-(?:dev|pre)-.*\.run\.app$/i.test(host) || host.length > 36) {
+    return 'ItsRiRx';
+  }
+  return host;
 }
 
-function formatDomainPrefixedTitle(rawTitle: string, author = ''): string {
+function formatDomainPrefixedTitle(
+  rawTitle: string,
+  author = '',
+  platform: MediaPlatform = 'other'
+): string {
   const domain = getAccessDomainName();
-  const cleaned = cleanSocialTitle(rawTitle, author);
+  const cleaned = cleanSocialTitle(rawTitle, author, platform);
   const prefix = `${domain} - `;
   if (cleaned.toLowerCase().startsWith(prefix.toLowerCase())) {
     return cleaned;
@@ -259,6 +296,16 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     return result.formats.filter((f) => f.type === formatFilter);
   }, [result, formatFilter]);
 
+  const videoCount = useMemo(
+    () => (result ? result.formats.filter((f) => f.type === 'video').length : 0),
+    [result]
+  );
+
+  const audioCount = useMemo(
+    () => (result ? result.formats.filter((f) => f.type === 'audio').length : 0),
+    [result]
+  );
+
   const inspectUrl = async (targetUrl: string) => {
     const cleaned = normalizeMediaUrlInput(targetUrl);
     if (!cleaned) {
@@ -343,20 +390,8 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
     setErrorMsg(null);
 
     const accessDomain = getAccessDomainName();
-    const cleanedTitle = cleanSocialTitle(result.title, result.author);
-
-    const params = new URLSearchParams({
-      url: result.sourceUrl,
-      title: cleanedTitle,
-      domain: accessDomain,
-      quality: fmt.quality,
-      ext: fmt.ext,
-      mode: fmt.type,
-      formatSpec: fmt.ytdlpFormatSpec || 'bestvideo+bestaudio/best'
-    });
-    if (fmt.directUrl) {
-      params.set('directUrl', fmt.directUrl);
-    }
+    const cleanedTitle = cleanSocialTitle(result.title, result.author, result.platform);
+    const wantsAudio = fmt.type === 'audio' || fmt.ext === 'mp3';
 
     const downloadParams = new URLSearchParams({
       url: result.sourceUrl,
@@ -365,17 +400,25 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
       quality: fmt.quality,
       ext: fmt.ext,
       mode: fmt.type,
+      duration: String(result.durationSeconds || 0),
       formatSpec: fmt.ytdlpFormatSpec || 'bestvideo+bestaudio/best'
     });
     if (fmt.directUrl) {
       downloadParams.set('directUrl', fmt.directUrl);
+    } else if (wantsAudio) {
+      const videoCandidates = result.formats.filter((f) => f.type === 'video' && Boolean(f.directUrl));
+      const preferredVideo =
+        videoCandidates.find((f) => f.height > 0 && f.height <= 720) || videoCandidates[0];
+      if (preferredVideo?.directUrl) {
+        downloadParams.set('fallbackVideoUrl', preferredVideo.directUrl);
+      }
     }
 
     const safeTitle = cleanedTitle
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 100) || 'Video';
+      .slice(0, 68) || 'Video';
     const safeDomain = accessDomain.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim();
     const fileName = `${safeDomain} - ${safeTitle} [${fmt.quality}].${fmt.ext}`;
 
@@ -452,23 +495,62 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
         downloadParams.set('preparedUrl', preparedUrl);
       }
 
-      setDownloadProgressText('Starting...');
       const finalDownloadHref = `/api/media/download?${downloadParams.toString()}`;
 
-      const anchor = document.createElement('a');
-      anchor.href = finalDownloadHref;
-      anchor.download = fileName;
-      anchor.rel = 'noopener noreferrer';
-      anchor.style.display = 'none';
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
+      if (wantsAudio) {
+        setDownloadProgressText('Converting MP3...');
+        const dlResp = await fetch(finalDownloadHref);
+        const contentType = (dlResp.headers.get('content-type') || '').toLowerCase();
 
-      onNotify(`Download started: ${fileName}`);
+        if (!dlResp.ok || contentType.includes('application/json') || contentType.includes('text/html')) {
+          let errMsg = `MP3 conversion failed (HTTP ${dlResp.status}).`;
+          try {
+            const errJson = (await dlResp.json()) as { error?: string };
+            if (errJson?.error) errMsg = errJson.error;
+          } catch {
+            // ignore parse error
+          }
+          throw new Error(errMsg);
+        }
+
+        const blob = await dlResp.blob();
+        if (blob.size < 2048) {
+          throw new Error('Downloaded audio file was empty or incomplete. Please try again.');
+        }
+
+        const headBytes = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        const isId3 = headBytes[0] === 0x49 && headBytes[1] === 0x44 && headBytes[2] === 0x33;
+        const isMpegSync = headBytes[0] === 0xff && (headBytes[1] & 0xe0) === 0xe0;
+        if (!isId3 && !isMpegSync) {
+          throw new Error('Server returned an invalid audio stream instead of MP3. Please try again.');
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = fileName;
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+        onNotify(`MP3 downloaded: ${fileName}`);
+      } else {
+        setDownloadProgressText('Starting...');
+        const anchor = document.createElement('a');
+        anchor.href = finalDownloadHref;
+        anchor.download = fileName;
+        anchor.rel = 'noopener noreferrer';
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        onNotify(`Download started: ${fileName}`);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to download this format right now.';
       setErrorMsg(msg);
-      onNotify('Download interrupted — please try another format option');
+      onNotify('Download failed — please check the error message');
     } finally {
       setDownloadingId(null);
       setDownloadProgressText('');
@@ -743,7 +825,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
-                  {formatDomainPrefixedTitle(result.title, result.author)}
+                  {formatDomainPrefixedTitle(result.title, result.author, result.platform)}
                 </h2>
 
                 <div
@@ -810,7 +892,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                     }`}
                   >
                     <Film className="w-3.5 h-3.5" />
-                    <span>Video (MP4)</span>
+                    <span>Video (MP4) ({videoCount})</span>
                   </button>
                   <button
                     type="button"
@@ -826,7 +908,7 @@ export const MediaDownloaderTab: React.FC<MediaDownloaderTabProps> = ({
                     }`}
                   >
                     <Music className="w-3.5 h-3.5" />
-                    <span>Audio (MP3)</span>
+                    <span>Audio (MP3) ({audioCount})</span>
                   </button>
                 </div>
 
