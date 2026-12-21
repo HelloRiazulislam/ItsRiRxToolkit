@@ -192,7 +192,7 @@ async function fetchVoicesApi(apiKeyValue, method, pathSuffix, body, timeoutMs =
   }
 }
 
-function sendError(res, err, fallbackMessage) {
+function sendError(res, err, fallbackMessage, lang = 'bn') {
   const rawStatus =
     typeof err?.status === 'number'
       ? err.status
@@ -212,22 +212,34 @@ function sendError(res, err, fallbackMessage) {
 
   if (isTimeout) {
     return res.status(504).json({
-      error: 'AI সার্ভার থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে ছোট (৫-১৫ সেকেন্ডের) অডিও দিয়ে আবার চেষ্টা করুন।',
+      error:
+        lang === 'en'
+          ? 'The AI request timed out. Please try again with shorter text.'
+          : 'AI সার্ভার থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে ছোট (৫-১৫ সেকেন্ডের) অডিও দিয়ে আবার চেষ্টা করুন।',
     });
   }
   if (safeStatus === 400 && msgLower.includes('api key')) {
     return res.status(401).json({
-      error: 'আপনার দেওয়া Gemini API Key-টি সঠিক নয়। অনুগ্রহ করে কী-টি যাচাই করুন।',
+      error:
+        lang === 'en'
+          ? 'Your Gemini API key is invalid. Please double-check your key.'
+          : 'আপনার দেওয়া Gemini API Key-টি সঠিক নয়। অনুগ্রহ করে কী-টি যাচাই করুন।',
     });
   }
   if (safeStatus === 401 || safeStatus === 403) {
     return res.status(safeStatus).json({
-      error: 'Gemini API অনুমোদন ব্যর্থ হয়েছে। অনুগ্রহ করে আপনার API Key যাচাই করুন।',
+      error:
+        lang === 'en'
+          ? 'Gemini API authorization failed. Please verify your API key.'
+          : 'Gemini API অনুমোদন ব্যর্থ হয়েছে। অনুগ্রহ করে আপনার API Key যাচাই করুন।',
     });
   }
   if (safeStatus === 429) {
     return res.status(429).json({
-      error: 'API কোটা বা রেট লিমিট শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা নতুন API Key ব্যবহার করুন।',
+      error:
+        lang === 'en'
+          ? 'API quota or rate limit exceeded. Wait a moment or enter your own Gemini API key.'
+          : 'API কোটা বা রেট লিমিট শেষ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা নতুন API Key ব্যবহার করুন।',
     });
   }
   return res.status(safeStatus).json({ error: fallbackMessage });
@@ -239,10 +251,17 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const action = String(req.query?.action || '').trim().toLowerCase();
+  const isEnglishAction = action === 'paraphrase' || action === 'humanize';
+
   const rawHeaderKey = req.headers?.['x-gemini-api-key'];
   const headerKey = (Array.isArray(rawHeaderKey) ? rawHeaderKey[0] : rawHeaderKey || '').trim();
   if (headerKey && (headerKey.length < 16 || headerKey.length > 256 || /[\s\u0000-\u001F\u007F]/.test(headerKey))) {
-    return res.status(400).json({ error: 'প্রদত্ত Gemini API Key-এর ফরম্যাট সঠিক নয়।' });
+    return res.status(400).json({
+      error: isEnglishAction
+        ? 'The provided Gemini API key format is invalid.'
+        : 'প্রদত্ত Gemini API Key-এর ফরম্যাট সঠিক নয়।',
+    });
   }
 
   let textClient = ai;
@@ -261,7 +280,9 @@ export default async function handler(req, res) {
     });
   } else if (!activeApiKey) {
     return res.status(401).json({
-      error: 'ভয়েস তৈরি করতে আপনার নিজের Gemini API Key বক্সে বসান। নিচের বাটন থেকে Google AI Studio-তে গিয়ে ফ্রি কী নিতে পারবেন।',
+      error: isEnglishAction
+        ? 'Please enter your Gemini API key to use this tool. You can get a free key from Google AI Studio.'
+        : 'AI টুল ব্যবহার করতে আপনার নিজের Gemini API Key বক্সে বসান। Google AI Studio-তে গিয়ে ফ্রি কী নিতে পারবেন।',
     });
   }
 
@@ -274,8 +295,6 @@ export default async function handler(req, res) {
     }
   }
   body = body || {};
-
-  const action = String(req.query?.action || '').trim().toLowerCase();
 
   try {
     if (action === 'tts') {
@@ -701,8 +720,392 @@ Return ONLY a valid JSON object:
       return res.status(200).json({ script, sources });
     }
 
+    if (action === 'summarize') {
+      const sourceText = sanitizeControlText(body.text, 24000);
+      if (!sourceText || sourceText.length < 30) {
+        return res.status(400).json({
+          error: 'সারসংক্ষেপ (Summarize) তৈরি করতে অন্তত ৩০ অক্ষরের টেক্সট দিন।',
+        });
+      }
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : 'paragraph';
+      const mode = ['paragraph', 'bullets', 'custom'].includes(rawMode) ? rawMode : 'paragraph';
+      const lengthLevel = Math.round(clamp(Number(body.length), 1, 4, 2));
+      const rawLang =
+        typeof body.outputLanguage === 'string' ? body.outputLanguage.trim().toLowerCase() : 'auto';
+      const outputLanguage = ['auto', 'bn', 'en'].includes(rawLang) ? rawLang : 'auto';
+
+      const rawKeywords = Array.isArray(body.focusKeywords) ? body.focusKeywords : [];
+      const focusKeywords = rawKeywords
+        .filter((k) => typeof k === 'string')
+        .map((k) => sanitizeControlText(k, 48))
+        .filter(Boolean)
+        .slice(0, 8);
+      const customInstruction = sanitizeControlText(body.customInstruction, 300);
+
+      const lengthDirectiveMap = {
+        1: 'Very Short (~15–25% of original length): ultra-concise summary capturing only the single core thesis and 2–3 essential points.',
+        2: 'Medium (~35–45% of original length): balanced, clear summary capturing the main argument and 4–5 key supporting points.',
+        3: 'Detailed (~55–65% of original length): thorough summary covering all major sections, reasoning, and 6–8 key points.',
+        4: 'Comprehensive (~75–85% of original length): in-depth digest preserving important nuances, figures, and 8–10 detailed points.',
+      };
+
+      const langDirective =
+        outputLanguage === 'bn'
+          ? 'Write the entire output (summary, bullets, takeaway, and keywords) in natural, fluent standard Bengali (প্রমিত বাংলা).'
+          : outputLanguage === 'en'
+          ? 'Write the entire output (summary, bullets, takeaway, and keywords) in clear, natural English.'
+          : 'Match the exact primary language of the source text (if the text is in Bengali, respond in natural Bengali; if English, respond in English).';
+
+      const modeDirective =
+        mode === 'bullets'
+          ? 'Prioritize crystal-clear, self-contained bullet points in the "bullets" array, and also provide a brief connecting prose paragraph in "summary".'
+          : mode === 'custom'
+          ? `Customize the summary according to this user instruction: "${customInstruction || 'Highlight key takeaways, actionable insights, and important facts clearly.'}".`
+          : 'Prioritize a cohesive, well-structured, smoothly flowing prose summary in "summary", and also distill the core facts into "bullets".';
+
+      const keywordDirective =
+        focusKeywords.length > 0
+          ? `Pay special attention to and prioritize information related to these focus keywords: ${focusKeywords.join(', ')}.`
+          : '';
+
+      const prompt = `You are a precision text summarization engine like QuillBot Summarizer. Accurately distill the source text below without inventing facts or adding outside claims.
+
+Target Length: ${lengthDirectiveMap[lengthLevel]}
+Language Rule: ${langDirective}
+Format Mode: ${modeDirective}
+${keywordDirective}
+
+Return ONLY a valid JSON object matching the schema:
+- "summary": cohesive prose summary matching the target length
+- "bullets": array of crisp key-point sentences (no leading bullet symbols like • or -)
+- "keywords": array of 4 to 7 concise key terms/topics extracted from the text
+- "takeaway": one crisp single-sentence core takeaway
+
+Source Text:
+"""
+${sourceText}
+"""`;
+
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        generation_config: { thinking_level: 'minimal' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              summary: { type: 'string' },
+              bullets: { type: 'array', items: { type: 'string' } },
+              keywords: { type: 'array', items: { type: 'string' } },
+              takeaway: { type: 'string' },
+            },
+            required: ['summary', 'bullets', 'keywords', 'takeaway'],
+          },
+        },
+        store: false,
+      });
+
+      const rawJsonText = interaction.output_text?.trim();
+      if (!rawJsonText) {
+        return res.status(502).json({ error: 'সারসংক্ষেপ পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });
+      }
+
+      const cleanedJson = rawJsonText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch {
+        return res.status(200).json({
+          summary: rawJsonText,
+          bullets: [],
+          keywords: [],
+          takeaway: '',
+        });
+      }
+
+      const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
+      const bullets = Array.isArray(parsed.bullets)
+        ? parsed.bullets
+            .filter((b) => typeof b === 'string')
+            .map((b) => b.replace(/^[•\-*]\s*/, '').trim())
+            .filter(Boolean)
+        : [];
+      const keywords = Array.isArray(parsed.keywords)
+        ? parsed.keywords
+            .filter((k) => typeof k === 'string')
+            .map((k) => k.trim())
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+      const takeaway = typeof parsed.takeaway === 'string' ? parsed.takeaway.trim() : '';
+
+      return res.status(200).json({
+        summary: summary || bullets.join(' '),
+        bullets,
+        keywords,
+        takeaway,
+      });
+    }
+
+    if (action === 'paraphrase') {
+      const sourceText = sanitizeControlText(body.text, 15000);
+      if (!sourceText || sourceText.length < 10) {
+        return res.status(400).json({
+          error: 'Please enter at least 10 characters to paraphrase.',
+        });
+      }
+
+      const paraphraseModePrompts = {
+        standard:
+          'Rewrite the text in a balanced, clear, and natural way. Replace wording and sentence structures cleanly while preserving 100% of the original meaning, tone, and facts.',
+        fluency:
+          'Polish grammar, fix awkward phrasing, and smooth out transitions so the text reads effortlessly and naturally while keeping changes minimal-to-moderate and preserving the core voice.',
+        humanize:
+          'Transform stiff or AI-sounding text into authentic, natural human writing. Eliminate repetitive AI transition words (like "Moreover", "Furthermore", "Delve", "Tapestry", "It is worth noting") and rigid symmetry; vary sentence lengths (burstiness) and use natural phrasing.',
+        formal:
+          'Elevate the text into polished, respectful, formal professional prose. Remove slang, casual contractions, and colloquialisms while keeping meaning exact.',
+        academic:
+          'Rewrite in an objective, scholarly, publication-ready academic register with precise terminology, formal analytical connectors, and zero casual filler.',
+        simple:
+          'Simplify complex jargon, dense clauses, and convoluted phrasing into plain, crystal-clear, everyday language that anyone can understand easily.',
+        shorten:
+          'Condense the text by eliminating redundancy, wordiness, and filler phrases—delivering the exact same core meaning in roughly 35% to 50% fewer words.',
+        creative:
+          'Reimagine the text with vivid expression, engaging rhythm, fresh word choices, and natural flair while keeping all underlying facts intact.',
+      };
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : 'standard';
+      const mode = paraphraseModePrompts[rawMode] ? rawMode : 'standard';
+      const synonymLevel = Math.round(clamp(Number(body.synonymLevel), 1, 3, 2));
+      const rawLang =
+        typeof body.outputLanguage === 'string' ? body.outputLanguage.trim().toLowerCase() : 'auto';
+      const outputLanguage = ['auto', 'bn', 'en'].includes(rawLang) ? rawLang : 'auto';
+      const freezeWords = Array.isArray(body.freezeWords)
+        ? body.freezeWords
+            .filter((w) => typeof w === 'string')
+            .map((w) => sanitizeControlText(w, 60))
+            .filter(Boolean)
+            .slice(0, 15)
+        : [];
+
+      const synonymDirective =
+        synonymLevel === 1
+          ? 'Synonym Intensity (Low / Conservative): Keep most original vocabulary; adjust phrasing lightly and preserve sentence anchors.'
+          : synonymLevel === 3
+          ? 'Synonym Intensity (High / Deep Rewording): Maximize fresh synonyms, invert clause structures creatively, and substantially rephrase sentences while keeping facts identical.'
+          : 'Synonym Intensity (Balanced): Use a natural mix of fresh synonyms and restructured clauses for fluent, non-repetitive output.';
+
+      const langDirective =
+        outputLanguage === 'bn'
+          ? 'Output Language: Write the paraphrased result in natural, idiomatic standard Bengali (প্রমিত বাংলা).'
+          : outputLanguage === 'en'
+          ? 'Output Language: Write the paraphrased result in natural, fluent English.'
+          : 'Output Language: Strictly match the exact language of the source text (if Bengali, output Bengali; if English, output English).';
+
+      const freezeDirective =
+        freezeWords.length > 0
+          ? `Frozen Terms (CRITICAL): Keep these exact words/phrases completely unchanged and verbatim wherever appropriate: ${freezeWords.join(', ')}.`
+          : '';
+
+      const prompt = `You are a precision paraphrasing engine like QuillBot Paraphraser. Rewrite the source text below according to the exact mode and settings without adding invented facts or dropping important meaning.
+
+Mode (${mode.toUpperCase()}): ${paraphraseModePrompts[mode]}
+${synonymDirective}
+${langDirective}
+${freezeDirective}
+Preserve paragraph breaks cleanly where appropriate.
+
+Return ONLY a valid JSON object matching the schema:
+- "output": the complete paraphrased text
+- "notes": 2 short concise notes (in the output language) describing the key stylistic improvements made
+
+Source Text:
+"""
+${sourceText}
+"""`;
+
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              output: { type: 'string' },
+              notes: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['output', 'notes'],
+          },
+        },
+        store: false,
+      });
+
+      const rawJsonText = interaction.output_text?.trim();
+      if (!rawJsonText) {
+        return res.status(502).json({ error: 'No paraphrased output was returned. Please try again.' });
+      }
+      const cleanedJson = rawJsonText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch {
+        return res.status(200).json({ output: rawJsonText, notes: [] });
+      }
+      const output = typeof parsed.output === 'string' ? parsed.output.trim() : '';
+      const notes = Array.isArray(parsed.notes)
+        ? parsed.notes
+            .filter((n) => typeof n === 'string')
+            .map((n) => n.trim())
+            .filter(Boolean)
+            .slice(0, 4)
+        : [];
+      if (!output) {
+        return res.status(502).json({ error: 'Failed to generate paraphrased text. Please try again.' });
+      }
+      return res.status(200).json({ output, notes });
+    }
+
+    if (action === 'humanize') {
+      const sourceText = sanitizeControlText(body.text, 15000);
+      if (!sourceText || sourceText.length < 15) {
+        return res.status(400).json({
+          error: 'Please enter at least 15 characters to humanize.',
+        });
+      }
+
+      const humanizeModePrompts = {
+        standard:
+          'Standard Humanize: Rewrite into natural, authentic human prose with balanced clarity, organic rhythm, varied sentence lengths, and everyday readability suitable for blogs, articles, and general writing.',
+        academic:
+          'Academic Humanize: Rewrite so it reads like an authentic human researcher or university scholar—clear critical reasoning, natural varied syntax, precise academic tone without stiff textbook-bot phrasing or AI buzzwords.',
+        professional:
+          'Professional Humanize: Rewrite into confident, warm, direct workplace communication written by an experienced human specialist—crisp executive clarity, natural persuasion, and zero corporate AI clichés.',
+        casual:
+          'Casual Humanize: Rewrite into relaxed, friendly, genuine everyday human voice—natural contractions where fitting, conversational flow, relatable phrasing, and effortless warmth.',
+      };
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : 'standard';
+      const mode = humanizeModePrompts[rawMode] ? rawMode : 'standard';
+      const intensity = Math.round(clamp(Number(body.intensity), 1, 3, 2));
+      const rawLang =
+        typeof body.outputLanguage === 'string' ? body.outputLanguage.trim().toLowerCase() : 'auto';
+      const outputLanguage = ['auto', 'bn', 'en'].includes(rawLang) ? rawLang : 'auto';
+      const freezeWords = Array.isArray(body.freezeWords)
+        ? body.freezeWords
+            .filter((w) => typeof w === 'string')
+            .map((w) => sanitizeControlText(w, 60))
+            .filter(Boolean)
+            .slice(0, 15)
+        : [];
+
+      const intensityDirective =
+        intensity === 1
+          ? 'Humanization Depth (Light): Smooth out obvious robotic phrases while keeping the original sentence sequence fairly close.'
+          : intensity === 3
+          ? 'Humanization Depth (Deep): Thoroughly reconstruct sentence cadence, vary openings, inject high burstiness (mix short punchy sentences with medium ones), and completely replace any formulaic AI structure while keeping 100% of facts accurate.'
+          : 'Humanization Depth (Balanced): Naturally reshape robotic cadence, break uniform sentence lengths, and replace stock AI phrasing with genuine human flow.';
+
+      const langDirective =
+        outputLanguage === 'bn'
+          ? 'Output Language: Write in natural, authentic native Bengali (সহজ ও স্বাভাবিক বাংলা), avoiding stiff literal translation style or robotic connectors like "অধিকন্তু" / "পরিশেষে বলা যায়".'
+          : outputLanguage === 'en'
+          ? 'Output Language: Write in natural, authentic English.'
+          : 'Output Language: Strictly match the source text language (Bengali -> authentic native Bengali; English -> authentic English).';
+
+      const freezeDirective =
+        freezeWords.length > 0
+          ? `Frozen Terms (MUST preserve verbatim): ${freezeWords.join(', ')}.`
+          : '';
+
+      const prompt = `You are an expert AI-to-Human Writing Editor like QuillBot AI Humanizer. Your job is to transform robotic, formulaic, or AI-generated text into 100% authentic human writing while keeping every fact, claim, and detail accurate.
+
+Rules to Eliminate AI Patterns:
+1. Remove overused AI clichés & buzzwords (e.g., "delve", "tapestry", "underscore", "testament", "pivotal", "in conclusion", "moreover/furthermore" chains, "not only X but also Y" repetition, "এটি উল্লেখযোগ্য যে", "বর্তমান আধুনিক যুগে").
+2. Vary sentence length and rhythm (high burstiness: blend brief, direct sentences with medium explanatory ones).
+3. Use natural transitions a real human writer uses instead of rigid numbered/mechanical signposting.
+4. Preserve original meaning, numbers, names, and paragraph structure cleanly.
+
+Target Tone (${mode.toUpperCase()}): ${humanizeModePrompts[mode]}
+${intensityDirective}
+${langDirective}
+${freezeDirective}
+
+Return ONLY a valid JSON object matching the schema:
+- "output": the complete humanized text
+- "fixes": 2 to 3 brief notes (in the output language) listing specific AI-sounding patterns removed or improved
+
+Source Text:
+"""
+${sourceText}
+"""`;
+
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              output: { type: 'string' },
+              fixes: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['output', 'fixes'],
+          },
+        },
+        store: false,
+      });
+
+      const rawJsonText = interaction.output_text?.trim();
+      if (!rawJsonText) {
+        return res.status(502).json({ error: 'No humanized output was returned. Please try again.' });
+      }
+      const cleanedJson = rawJsonText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch {
+        return res.status(200).json({ output: rawJsonText, fixes: [] });
+      }
+      const output = typeof parsed.output === 'string' ? parsed.output.trim() : '';
+      const fixes = Array.isArray(parsed.fixes)
+        ? parsed.fixes
+            .filter((f) => typeof f === 'string')
+            .map((f) => f.trim())
+            .filter(Boolean)
+            .slice(0, 4)
+        : [];
+      if (!output) {
+        return res.status(502).json({ error: 'Failed to humanize text. Please try again.' });
+      }
+      return res.status(200).json({ output, fixes });
+    }
+
     return res.status(404).json({ error: 'Unknown AI action.' });
   } catch (err) {
-    return sendError(res, err, 'AI অনুরোধ সম্পন্ন করতে সমস্যা হয়েছে।');
+    return sendError(
+      res,
+      err,
+      isEnglishAction ? 'Failed to process AI request. Please try again.' : 'AI অনুরোধ সম্পন্ন করতে সমস্যা হয়েছে।',
+      isEnglishAction ? 'en' : 'bn'
+    );
   }
 }

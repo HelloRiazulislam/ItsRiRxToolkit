@@ -67,6 +67,26 @@
       "destination": "/api/ai.js?action=script-from-topic"
     },
     {
+      "source": "/api/ai/summarize",
+      "destination": "/api/ai.js?action=summarize"
+    },
+    {
+      "source": "/api/ai/paraphrase",
+      "destination": "/api/ai.js?action=paraphrase"
+    },
+    {
+      "source": "/api/ai/humanize",
+      "destination": "/api/ai.js?action=humanize"
+    },
+    {
+      "source": "/api/ai/replicate-voice",
+      "destination": "/api/ai.js?action=replicate-voice"
+    },
+    {
+      "source": "/api/ai/delete-voice",
+      "destination": "/api/ai.js?action=delete-voice"
+    },
+    {
       "source": "/(software|apps|store|ai-tools|ai|voice|bangla-voice|tweaks|system-tweaks|fix-center|fixes|tools|tester-lab|tester|downloader|download|install)",
       "destination": "/index.html"
     }

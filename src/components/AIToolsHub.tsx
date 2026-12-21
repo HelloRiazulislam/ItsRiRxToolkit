@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Mic, Sparkles, Plus } from 'lucide-react';
+import { Mic, PenTool, Sparkles } from 'lucide-react';
 import { BanglaVoiceStudio } from './ai/BanglaVoiceStudio';
+import { QuillWritingStudio } from './ai/QuillWritingStudio';
 
-export type AIToolId = 'bangla-voice';
+export type AIToolId = 'bangla-voice' | 'writing-tools';
 
 export interface AIToolDefinition {
   id: AIToolId;
   name: string;
-  badge: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   accentClass: string;
@@ -19,13 +19,23 @@ export const AI_TOOLS_REGISTRY: AIToolDefinition[] = [
   {
     id: 'bangla-voice',
     name: 'Bangla Voice Studio',
-    badge: 'Live',
     description:
-      'AI Bangla voiceover generator with 14 emotions, voice style cloning, script polish, and WAV export.',
+      'AI Bangla voiceover generator with 19 emotions, voice style cloning, script polish, and WAV export.',
     icon: Mic,
     accentClass: 'from-amber-400 to-orange-500 text-black',
     render: ({ onNotify, isDark }) => (
       <BanglaVoiceStudio onNotify={onNotify} isDark={isDark} />
+    ),
+  },
+  {
+    id: 'writing-tools',
+    name: 'Writing Tools',
+    description:
+      'Paraphraser (8 modes) & AI Humanizer (4 modes) with synonym control, diff highlight, and optional API key.',
+    icon: PenTool,
+    accentClass: 'from-emerald-400 to-teal-500 text-slate-950',
+    render: ({ onNotify, isDark }) => (
+      <QuillWritingStudio initialSystem="paraphrase" onNotify={onNotify} isDark={isDark} />
     ),
   },
 ];
@@ -72,13 +82,12 @@ export const AIToolsHub: React.FC<AIToolsHubProps> = ({ onNotify, isDark = false
               <span>AI Studio Hub</span>
             </h1>
             <p className={`text-xs sm:text-sm ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>
-              Dedicated workspace for AI utilities. Start with Bangla Voice Studio — ready for more
-              AI tools ahead.
+              Bangla Voice Studio &amp; Writing Tools (Paraphraser and AI Humanizer) in one workspace.
             </p>
           </div>
         </div>
 
-        {/* Tool Switcher Strip (Horizontal scroll on narrow mobile screens) */}
+        {/* Tool Switcher Strip */}
         <div className="mt-4 flex items-center gap-2.5 overflow-x-auto pb-1">
           {AI_TOOLS_REGISTRY.map((tool) => {
             const Icon = tool.icon;
@@ -88,7 +97,7 @@ export const AIToolsHub: React.FC<AIToolsHubProps> = ({ onNotify, isDark = false
                 key={tool.id}
                 type="button"
                 onClick={() => setActiveToolId(tool.id)}
-                className={`shrink-0 flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`shrink-0 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
                   isActive
                     ? isDark
                       ? 'bg-zinc-800 border-amber-400/70 text-white shadow-md'
@@ -103,31 +112,12 @@ export const AIToolsHub: React.FC<AIToolsHubProps> = ({ onNotify, isDark = false
                 >
                   <Icon className="w-4 h-4" />
                 </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
-                      {tool.name}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-500">
-                      {tool.badge}
-                    </span>
-                  </div>
-                </div>
+                <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
+                  {tool.name}
+                </span>
               </button>
             );
           })}
-
-          {/* Extensibility placeholder chip for future AI tools */}
-          <div
-            className={`shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-dashed text-xs font-semibold ${
-              isDark
-                ? 'border-zinc-700 text-zinc-500'
-                : 'border-slate-300 text-slate-500 bg-slate-50/60'
-            }`}
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span className="whitespace-nowrap">More AI Tools Soon</span>
-          </div>
         </div>
       </section>
 

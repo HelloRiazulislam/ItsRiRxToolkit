@@ -13,9 +13,12 @@ import {
   handleAnalyzeVoice,
   handleBanglaTts,
   handleDeleteVoice,
+  handleHumanizeText,
+  handleParaphraseText,
   handlePolishScript,
   handleReplicateVoice,
   handleScriptFromTopic,
+  handleSummarizeText,
 } from './server/aiTools';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -394,6 +397,18 @@ app.post('/api/ai/delete-voice', (req, res) => {
 
 app.post('/api/ai/script-from-topic', (req, res) => {
   void handleScriptFromTopic(req, res);
+});
+
+app.post('/api/ai/summarize', (req, res) => {
+  void handleSummarizeText(req, res);
+});
+
+app.post('/api/ai/paraphrase', (req, res) => {
+  void handleParaphraseText(req, res);
+});
+
+app.post('/api/ai/humanize', (req, res) => {
+  void handleHumanizeText(req, res);
 });
 
 // 8. Mount Vite in dev or static files in production
